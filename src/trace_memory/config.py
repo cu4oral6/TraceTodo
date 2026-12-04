@@ -52,8 +52,14 @@ class TraceMemoryConfig:
     openai_base_url: str = "https://api.openai.com/v1"
     openai_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
+    llm_temperature: float = 0.1
     vision_model: str = "qwen3.8-omni-flash"
+    vision_base_url: str = ""
+    vision_api_key: str = ""
     asr_model: str = "whisper-1"
+    embedding_provider: str = ""
+    embedding_base_url: str = ""
+    embedding_api_key: str = ""
     embedding_model: str = "text-embedding-3-small"
     llm_timeout_seconds: float = 30.0
     # Minimum cosine score for hits that only match semantically (no BM25 keyword hit).
@@ -160,8 +166,14 @@ class TraceMemoryConfig:
             openai_base_url=_get("TRACE_MEMORY_OPENAI_BASE_URL", "https://api.openai.com/v1"),
             openai_api_key=env.get("TRACE_MEMORY_OPENAI_API_KEY", ""),
             llm_model=_get("TRACE_MEMORY_LLM_MODEL", "gpt-4o-mini"),
+            llm_temperature=max(0.0, float(_get("TRACE_MEMORY_LLM_TEMPERATURE", "0.1"))),
             vision_model=_get("TRACE_MEMORY_VISION_MODEL", "qwen3.8-omni-flash"),
+            vision_base_url=env.get("TRACE_MEMORY_VISION_BASE_URL", "").strip(),
+            vision_api_key=env.get("TRACE_MEMORY_VISION_API_KEY", "").strip(),
             asr_model=_get("TRACE_MEMORY_ASR_MODEL", "whisper-1"),
+            embedding_provider=_get("TRACE_MEMORY_EMBEDDING_PROVIDER", "").lower(),
+            embedding_base_url=env.get("TRACE_MEMORY_EMBEDDING_BASE_URL", "").strip(),
+            embedding_api_key=env.get("TRACE_MEMORY_EMBEDDING_API_KEY", "").strip(),
             embedding_model=_get("TRACE_MEMORY_EMBEDDING_MODEL", "text-embedding-3-small"),
             vector_only_min_score=float(
                 _get(

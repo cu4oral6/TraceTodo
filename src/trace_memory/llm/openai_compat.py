@@ -310,6 +310,11 @@ def _post_json_with_retry(
     raise TraceMemoryError(f"LLM API timed out: {last_err}")
 
 
+def _is_embedding_unsupported_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(tok in msg for tok in ("http 404", "http 405", "http 501", "not found", "model_not_found"))
+
+
 class OpenAICompatEmbedder:
     """Calls `/embeddings` endpoint on OpenAI / DashScope / SiliconFlow compatible servers."""
 
@@ -330,6 +335,7 @@ class OpenAICompatEmbedder:
         self.dimension = dimension
         self.timeout_seconds = timeout_seconds
         self._fallback = SemanticHashEmbedder(dimension=dimension)
+        self._endpoint_unsupported = False
 
     def _normalize_vector(self, raw_embedding: Any) -> list[float]:
         try:
@@ -344,14 +350,20 @@ class OpenAICompatEmbedder:
         return raw_vec
 
     def embed(self, text: str) -> list[float]:
-        if not self.api_key or not str(text or "").strip():
+        if self._endpoint_unsupported or not self.api_key or not str(text or "").strip():
             return self._fallback.embed(text)
-        data = _post_json_with_retry(
-            f"{self.base_url}/embeddings",
-            self.api_key,
-            {"model": self.model, "input": text},
-            timeout_seconds=self.timeout_seconds,
-        )
+        try:
+            data = _post_json_with_retry(
+                f"{self.base_url}/embeddings",
+                self.api_key,
+                {"model": self.model, "input": text},
+                timeout_seconds=self.timeout_seconds,
+            )
+        except TraceMemoryError as exc:
+            if _is_embedding_unsupported_error(exc):
+                self._endpoint_unsupported = True
+                return self._fallback.embed(text)
+            raise
         try:
             first_emb = data["data"][0]["embedding"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -362,7 +374,7 @@ class OpenAICompatEmbedder:
         """Batch-embed multiple texts in minimal `/embeddings` round-trips (<= 10 per call)."""
         if not texts:
             return []
-        if not self.api_key:
+        if self._endpoint_unsupported or not self.api_key:
             return [self._fallback.embed(t) for t in texts]
 
         out: list[list[float] | None] = [None] * len(texts)
@@ -381,12 +393,18 @@ class OpenAICompatEmbedder:
         for start in range(0, len(non_empty_indices), self.MAX_BATCH_SIZE):
             batch_indices = non_empty_indices[start : start + self.MAX_BATCH_SIZE]
             batch_inputs = [texts[i] for i in batch_indices]
-            data = _post_json_with_retry(
-                f"{self.base_url}/embeddings",
-                self.api_key,
-                {"model": self.model, "input": batch_inputs},
-                timeout_seconds=self.timeout_seconds,
-            )
+            try:
+                data = _post_json_with_retry(
+                    f"{self.base_url}/embeddings",
+                    self.api_key,
+                    {"model": self.model, "input": batch_inputs},
+                    timeout_seconds=self.timeout_seconds,
+                )
+            except TraceMemoryError as exc:
+                if _is_embedding_unsupported_error(exc):
+                    self._endpoint_unsupported = True
+                    return [self._fallback.embed(t) for t in texts]
+                raise
             raw_items = data.get("data")
             if not isinstance(raw_items, list) or len(raw_items) != len(batch_indices):
                 raise TraceMemoryError("Embedding API batch schema mismatch")
@@ -415,6 +433,7 @@ class OpenAICompatLLMProvider:
         timeout_seconds: float = 30.0,
         api_keys: tuple[str, ...] | list[str] = (),
         key_cooldown_seconds: float = 15.0,
+        temperature: float = 0.1,
     ) -> None:
         if not api_key and not api_keys:
             raise ValueError("TRACE_MEMORY_OPENAI_API_KEY is required when provider='openai'")
@@ -422,6 +441,7 @@ class OpenAICompatLLMProvider:
         self.api_key = api_key or tuple(api_keys)[0]
         self.model = model
         self.timeout_seconds = timeout_seconds
+        self.temperature = float(temperature)
         self._keys = _ApiKeyPool((self.api_key, *tuple(api_keys)), key_cooldown_seconds)
         self._rule_helper = DeterministicLLMProvider()
 
@@ -448,7 +468,7 @@ class OpenAICompatLLMProvider:
     ) -> AskTurn:
         req_payload = {
             "model": self.model,
-            "temperature": 0.1,
+            "temperature": self.temperature,
             "response_format": {"type": "json_object"},
             "messages": messages,
             **options,

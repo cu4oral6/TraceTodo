@@ -9,7 +9,9 @@ from unittest.mock import patch
 from trace_memory.api.app import ApiDispatcher
 from trace_memory.config import TraceMemoryConfig
 from trace_memory.container import AppContainer
-from trace_memory.llm.openai_compat import OpenAICompatLLMProvider
+from trace_memory.domain.exceptions import TraceMemoryError
+from trace_memory.llm.mock_provider import SemanticHashEmbedder
+from trace_memory.llm.openai_compat import OpenAICompatEmbedder, OpenAICompatLLMProvider
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -399,6 +401,88 @@ class TestAppleNotesAndSubtaskSplit(unittest.TestCase):
         _, ws = self.api.dispatch("GET", "/api/apple-notes/workspace", {"space_id": ["demo_sp"]})
         self.assertGreaterEqual(ws["smart_counts"]["all"], 1)
         self.assertTrue(any(f["name"] == "课程与灵感" for f in ws["folders"]))
+
+    def test_llm_temperature_and_embedding_overrides(self) -> None:
+        cfg = TraceMemoryConfig.from_env(
+            environ={
+                "TRACE_MEMORY_DATA_DIR": str(self.root / "env_data"),
+                "TRACE_MEMORY_KNOWLEDGE_DIR": str(self.root / "env_knowledge"),
+                "TRACE_MEMORY_LLM_PROVIDER": "openai",
+                "TRACE_MEMORY_OPENAI_BASE_URL": "https://gpt.cosmoplat.com/v1",
+                "TRACE_MEMORY_OPENAI_API_KEY": "sk-chat-key",
+                "TRACE_MEMORY_LLM_MODEL": "DeepSeek-V4.1-Flash-1017",
+                "TRACE_MEMORY_LLM_TEMPERATURE": "0",
+                "TRACE_MEMORY_EMBEDDING_BASE_URL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                "TRACE_MEMORY_EMBEDDING_API_KEY": "sk-embed-key",
+                "TRACE_MEMORY_EMBEDDING_MODEL": "text-embedding-v3",
+                "TRACE_MEMORY_EMBEDDING_DIM": "1024",
+            },
+            dotenv_path=self.root / "missing.env",
+        )
+        c = AppContainer.build(cfg)
+        try:
+            self.assertEqual(cfg.llm_temperature, 0.0)
+            self.assertIsInstance(c.llm, OpenAICompatLLMProvider)
+            self.assertEqual(c.llm.temperature, 0.0)
+            captured: dict[str, object] = {}
+
+            def _fake_post(url: str, payload: dict[str, object]) -> dict[str, object]:
+                captured["url"] = url
+                captured["payload"] = payload
+                return {
+                    "choices": [{"message": {"role": "assistant", "content": '{"ok": true}'}}],
+                    "usage": {"total_tokens": 5},
+                }
+
+            with patch.object(c.llm, "_post", side_effect=_fake_post):
+                c.llm._chat_turn([{"role": "user", "content": "ping"}])
+            self.assertEqual(captured["payload"]["temperature"], 0.0)  # type: ignore[index]
+
+            self.assertIsInstance(c.search_index.embedder, OpenAICompatEmbedder)
+            self.assertEqual(
+                c.search_index.embedder.base_url,
+                "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            )
+            self.assertEqual(c.search_index.embedder.api_key, "sk-embed-key")
+        finally:
+            c.close()
+
+        # Explicit hash embedder override
+        cfg_hash = TraceMemoryConfig.from_env(
+            environ={
+                "TRACE_MEMORY_DATA_DIR": str(self.root / "hash_data"),
+                "TRACE_MEMORY_KNOWLEDGE_DIR": str(self.root / "hash_knowledge"),
+                "TRACE_MEMORY_LLM_PROVIDER": "openai",
+                "TRACE_MEMORY_OPENAI_API_KEY": "sk-chat-key",
+                "TRACE_MEMORY_EMBEDDING_PROVIDER": "hash",
+            },
+            dotenv_path=self.root / "missing.env",
+        )
+        c_hash = AppContainer.build(cfg_hash)
+        try:
+            self.assertIsInstance(c_hash.search_index.embedder, SemanticHashEmbedder)
+        finally:
+            c_hash.close()
+
+    def test_openai_embedder_404_falls_back_to_hash(self) -> None:
+        embedder = OpenAICompatEmbedder(
+            base_url="https://gpt.cosmoplat.com/v1",
+            api_key="sk-test",
+            model="text-embedding-v3",
+            dimension=64,
+        )
+        with patch(
+            "trace_memory.llm.openai_compat._post_json_with_retry",
+            side_effect=TraceMemoryError("LLM API HTTP 404: Not Found"),
+        ) as mocked:
+            v1 = embedder.embed("测试向量兜底")
+            self.assertEqual(len(v1), 64)
+            self.assertTrue(embedder._endpoint_unsupported)
+            # Subsequent calls short-circuit without hitting HTTP again
+            v_batch = embedder.embed_many(["第一条", "第二条"])
+            self.assertEqual(len(v_batch), 2)
+            self.assertEqual(len(v_batch[0]), 64)
+            self.assertEqual(mocked.call_count, 1)
 
 
 if __name__ == "__main__":

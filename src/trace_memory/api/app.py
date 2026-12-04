@@ -966,6 +966,85 @@ class ApiDispatcher:
                     trigger_dream=bool(payload.get("trigger_dream", False)),
                 )
 
+            if method == "GET" and path == "/api/apple-notes/workspace":
+                lim = _safe_int(qp.get("limit", ["120"])[0], name="limit", default=120, min_val=1, max_val=300)
+                off = _safe_int(qp.get("offset", ["0"])[0], name="offset", default=0, min_val=0, max_val=100000)
+                hdr_lock = ""
+                if headers:
+                    hdr_lock = str(
+                        headers.get("x-apple-notes-lock-token")
+                        or headers.get("X-Apple-Notes-Lock-Token")
+                        or ""
+                    ).strip()
+                lock_tok = hdr_lock or qp.get("lock_token", [""])[0].strip()
+                return 200, self.container.memo_journal_service.list_apple_notes_workspace(
+                    space_id=space_id,
+                    folder_id=qp.get("folder_id", ["all"])[0].strip() or "all",
+                    q=qp.get("q", [""])[0].strip(),
+                    tag=qp.get("tag", [""])[0].strip(),
+                    lock_token=lock_tok,
+                    limit=int(lim or 120),
+                    offset=int(off or 0),
+                )
+
+            if method == "POST" and path == "/api/apple-notes/save":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                actor_name = user.username if user else "user"
+                return 200, self.container.memo_journal_service.save_apple_note(
+                    space_id=space_id,
+                    payload=payload,
+                    actor_id=actor_name,
+                )
+
+            if method == "POST" and path == "/api/apple-notes/pin":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                return 200, self.container.memo_journal_service.toggle_apple_note_pin(
+                    space_id=space_id,
+                    note_id=str(payload.get("note_id", "")),
+                    pinned=bool(payload.get("pinned", True)),
+                    lock_token=str(payload.get("lock_token", "")),
+                )
+
+            if method == "POST" and path == "/api/apple-notes/move":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                return 200, self.container.memo_journal_service.move_apple_note(
+                    space_id=space_id,
+                    note_id=str(payload.get("note_id", "")),
+                    folder_id=str(payload.get("folder_id", "")),
+                    lock_token=str(payload.get("lock_token", "")),
+                )
+
+            if method == "POST" and path == "/api/apple-notes/trash":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                actor_name = user.username if user else "user"
+                return 200, self.container.memo_journal_service.trash_action_apple_note(
+                    space_id=space_id,
+                    action=str(payload.get("action", "trash")),
+                    note_id=str(payload.get("note_id", "")),
+                    actor_id=actor_name,
+                )
+
+            if method == "POST" and path == "/api/apple-notes/folder/save":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                return 200, self.container.memo_journal_service.save_apple_folder(
+                    space_id=space_id,
+                    payload=payload,
+                )
+
+            if method == "POST" and path == "/api/apple-notes/folder/delete":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                return 200, self.container.memo_journal_service.delete_apple_folder(
+                    space_id=space_id,
+                    folder_id=str(payload.get("folder_id", "")),
+                )
+
+            if method == "POST" and path == "/api/apple-notes/lock":
+                self._check_rate_limit(user=user, space_id=space_id, client_ip=client_ip)
+                return 200, self.container.memo_journal_service.manage_apple_lock(
+                    space_id=space_id,
+                    payload=payload,
+                )
+
             if method == "GET" and path == "/api/supervision/board":
                 assignee = qp.get("assignee", [""])[0]
                 board = self.container.task_matrix_service.build_supervision_board(
@@ -1795,16 +1874,43 @@ class ApiDispatcher:
             },
         )
 
-        # Seed showcase Pinned Memo + Today's Mood Journal idempotently
+        # Seed showcase Pinned Sticky Note + Apple Notes + Today's Mood Journal idempotently
         existing_memos = self.container.memo_journal_service.list_memos(space_id=space_id, pinned_only=True)
         if existing_memos["pinned_count"] == 0:
             self.container.memo_journal_service.save_memo(
                 space_id=space_id,
                 payload={
-                    "title": "有迹 防臃肿设计备忘",
+                    "title": "有迹 防臃肿设计便签",
                     "content": "坚持「一套可追溯记忆内核 + 5 栏收敛导航 + 可插拔开关 + 磁盘轻附件」。\n- 支持 **Markdown** 与置顶瀑布流\n- #架构灵感 #防臃肿",
                     "pinned": True,
                     "tags": ["架构灵感", "防臃肿"],
+                    "extract_memory": False,
+                },
+            )
+        existing_apple = self.container.memo_journal_service.list_apple_notes_workspace(space_id=space_id)
+        if existing_apple["smart_counts"]["all"] == 0:
+            f_study = self.container.memo_journal_service.save_apple_folder(
+                space_id=space_id,
+                payload={"name": "课程与灵感", "icon": "📚"},
+            )
+            self.container.memo_journal_service.save_apple_note(
+                space_id=space_id,
+                payload={
+                    "folder_id": f_study["folder"]["folder_id"],
+                    "title": "苹果风格备忘录使用指南",
+                    "content": (
+                        "# 苹果风格备忘录使用指南\n"
+                        "支持多文件夹分组、Markdown 排版、核对清单、表格、密码锁定与最近删除。\n\n"
+                        "- [x] 支持大标题 / 小标题 / 加粗 / 斜体 / 下划线 / 删除线\n"
+                        "- [ ] 支持「放到备忘录：…」一句话精准归档（普通录入绝不污染备忘录）\n\n"
+                        "| 模块 | 定位 | 触发方式 |\n"
+                        "| --- | --- | --- |\n"
+                        "| 便签 | 灵感瀑布流 & 一句话原话 | 默认归档 |\n"
+                        "| 备忘录 | 文件夹长篇整理 & 清单 | 显式指令 |\n\n"
+                        "#有迹备忘录"
+                    ),
+                    "pinned": True,
+                    "tags": ["有迹备忘录"],
                     "extract_memory": False,
                 },
             )

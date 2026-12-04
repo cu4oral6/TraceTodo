@@ -337,6 +337,9 @@ class AppContainer:
             quota_service=quota_service,
             sync_tracker=sync_tracker,
         )
+        ingest_service.apple_folder_resolver = lambda sp, hint: memo_journal_service.resolve_apple_folder_id(
+            sp, folder_hint=hint
+        )
 
         return cls(
             config=cfg,

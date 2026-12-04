@@ -710,6 +710,7 @@ let defaultMoodCatalogList: [MoodCatalogItem] = [
 
 enum NotesHubSubmode: String, Identifiable {
     case memo = "memo"
+    case appleNote = "apple_note"
     case journal = "journal"
     var id: String { rawValue }
 }
@@ -723,25 +724,30 @@ struct MemoAndJournalStudioView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("📝 备忘录与每日日记")
+                        Text("📝 便签、备忘录与每日日记")
                             .font(.headline.bold())
-                        Text("轻点卡片查看完整详情，点击「原地修改」在当前位置直接编辑")
+                        Text("随手贴图文便签、苹果风格多文件夹备忘录与每日心情日记")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if store.isModuleEnabled(.journal) {
-                        Picker("随记模式", selection: $submode) {
-                            Text("📌 备忘录").tag(NotesHubSubmode.memo)
+                    Picker("随记模式", selection: $submode) {
+                        Text("📌 便签").tag(NotesHubSubmode.memo)
+                        if store.isModuleEnabled(.appleNotes) {
+                            Text("📒 备忘录").tag(NotesHubSubmode.appleNote)
+                        }
+                        if store.isModuleEnabled(.journal) {
                             Text("📖 每日日记").tag(NotesHubSubmode.journal)
                         }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 210)
                     }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 290)
                 }
 
                 if submode == .journal && store.isModuleEnabled(.journal) {
                     JournalDailyStudioView()
+                } else if submode == .appleNote && store.isModuleEnabled(.appleNotes) {
+                    AppleNotesStudioView()
                 } else {
                     MemosGalleryView()
                 }
@@ -845,7 +851,7 @@ struct NoteAndJournalDetailSheet: View {
             return "📖 \(ymd) 日记详情"
         }
         let t = (item.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? "📌 备忘录详情" : "📌 \(t)"
+        return t.isEmpty ? "📌 便签详情" : "📌 \(t)"
     }
 
     private var metaHeader: some View {
@@ -978,7 +984,7 @@ struct NoteAndJournalDetailSheet: View {
                 }
             } else {
                 HStack(spacing: 8) {
-                    TextField("备忘标题（可选）...", text: $draftTitle)
+                    TextField("便签标题（可选）...", text: $draftTitle)
                         .textFieldStyle(.roundedBorder)
                         .font(.subheadline.bold())
                     TextField("#标签（空格分隔）", text: $draftTags)
@@ -1080,7 +1086,7 @@ struct NoteAndJournalDetailSheet: View {
                     newMedia = []
                     isEditing = false
                     onSaved(res.memo)
-                    store.showBanner("✅ 备忘录修改已保存")
+                    store.showBanner("✅ 便签修改已保存")
                 }
             } else {
                 let ymd = item.journalDate ?? String(item.eventTime.prefix(10))
@@ -1167,7 +1173,7 @@ struct MemosGalleryView: View {
     private var composeCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                TextField("新建备忘标题（可选）...", text: $title)
+                TextField("新建便签标题（可选）...", text: $title)
                     .textFieldStyle(.roundedBorder)
                     .font(.subheadline.bold())
                 TextField("#标签（空格分隔）", text: $tagsInput)
@@ -1204,7 +1210,7 @@ struct MemosGalleryView: View {
                 Spacer()
                 ImageAttachPickerButton(pendingMedia: $pendingMedia)
                 VoiceMicButton(text: $content, compact: false)
-                Button("✍️ 保存备忘") {
+                Button("✍️ 保存便签") {
                     submitNewMemo()
                 }
                 .buttonStyle(.borderedProminent)
@@ -1228,7 +1234,7 @@ struct MemosGalleryView: View {
     private var filterToolbar: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                TextField("检索备忘标题、正文或图片 OCR...", text: $searchQuery)
+                TextField("检索便签标题、正文或图片 OCR...", text: $searchQuery)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { Task { await reloadMemos() } }
                 Button("搜索") {
@@ -1283,10 +1289,10 @@ struct MemosGalleryView: View {
     private var memosCollection: some View {
         let items = memoResp?.memos ?? []
         if isLoading && items.isEmpty {
-            ProgressView("正在加载备忘录...")
+            ProgressView("正在加载便签...")
                 .frame(maxWidth: .infinity, minHeight: 160)
         } else if items.isEmpty {
-            ContentUnavailableView("暂无备忘录", systemImage: "pin.slash", description: Text("支持置顶、#标签筛选、点击查看详情、原地编辑与拍照附图"))
+            ContentUnavailableView("暂无便签", systemImage: "pin.slash", description: Text("支持置顶、#标签筛选、点击查看详情、原地编辑与拍照附图"))
                 .padding(.vertical, 24)
         } else if useGridLayout {
             LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 12) {
@@ -1334,7 +1340,7 @@ struct MemosGalleryView: View {
             }
 
             HStack(spacing: 6) {
-                TextField("备忘标题（可选）...", text: $inlineTitle)
+                TextField("便签标题（可选）...", text: $inlineTitle)
                     .textFieldStyle(.roundedBorder)
                     .font(.subheadline.bold())
                 TextField("#标签", text: $inlineTags)
@@ -1344,7 +1350,7 @@ struct MemosGalleryView: View {
 
             LiveMarkdownEditor(
                 text: $inlineContent,
-                placeholder: "直接在此修改备忘正文（实时渲染 Markdown 排版）...",
+                placeholder: "直接在此修改便签正文（实时渲染 Markdown 排版）...",
                 minHeight: 108,
                 maxHeight: 230
             )
@@ -1525,7 +1531,7 @@ struct MemosGalleryView: View {
         let cleanTitle = inlineTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanContent = inlineContent.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleanTitle.isEmpty && cleanContent.isEmpty && inlineExistingMedia.isEmpty && inlineNewMedia.isEmpty {
-            store.showBanner("请输入备忘内容或附加图片")
+            store.showBanner("请输入便签内容或附加图片")
             return
         }
         isSavingInline = true
@@ -1545,7 +1551,7 @@ struct MemosGalleryView: View {
                 inlineNewMedia = []
                 inlineExistingMedia = []
                 inlineNoteId = ""
-                store.showBanner("✅ 已在原位置保存备忘修改")
+                store.showBanner("✅ 已在原位置保存便签修改")
                 await reloadMemos()
             }
         }
@@ -1570,7 +1576,7 @@ struct MemosGalleryView: View {
             pinned = false
             extractMemory = false
             pendingMedia = []
-            store.showBanner("✅ 新备忘录已保存")
+            store.showBanner("✅ 新便签已保存")
             await reloadMemos()
         }
     }
@@ -1580,6 +1586,472 @@ struct MemosGalleryView: View {
         defer { isLoading = false }
         if let res = try? await store.client.fetchMemos(query: searchQuery, tag: selectedTag, pinnedOnly: pinnedOnly) {
             memoResp = res
+        }
+    }
+}
+
+// MARK: - Subview 1B: Apple Notes Studio (📒 备忘录)
+
+struct AppleNotesStudioView: View {
+    @EnvironmentObject var store: TodoStore
+
+    @State private var workspace: AppleNotesWorkspaceResponse?
+    @State private var selectedFolderId: String = "all"
+    @State private var selectedTag: String = ""
+    @State private var searchQuery: String = ""
+    @State private var lockToken: String = ""
+    @State private var isLoading: Bool = false
+
+    @State private var editingNoteId: String = ""
+    @State private var draftTitle: String = ""
+    @State private var draftTags: String = ""
+    @State private var draftContent: String = ""
+    @State private var draftFolderId: String = ""
+    @State private var draftPinned: Bool = false
+    @State private var draftLocked: Bool = false
+    @State private var draftExtract: Bool = false
+    @State private var draftExistingMedia: [MediaAttachmentModel] = []
+    @State private var draftNewMedia: [MediaAttachmentModel] = []
+
+    @State private var showNewFolderSheet: Bool = false
+    @State private var newFolderName: String = ""
+    @State private var newFolderIcon: String = "📁"
+
+    @State private var showLockSheet: Bool = false
+    @State private var lockPasswordInput: String = ""
+    @State private var lockGatePassword: String = ""
+
+    private let amberAccent = Color(red: 0.90, green: 0.54, blue: 0.05)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            folderStrip
+            searchAndActionsBar
+            notesAndEditorBody
+        }
+        .task {
+            await reloadWorkspace()
+        }
+        .sheet(isPresented: $showNewFolderSheet) {
+            NavigationStack {
+                Form {
+                    TextField("图标（如 📚）", text: $newFolderIcon)
+                    TextField("文件夹名称", text: $newFolderName)
+                }
+                .navigationTitle("新建文件夹")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showNewFolderSheet = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("创建") {
+                            let name = newFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !name.isEmpty else { return }
+                            Task {
+                                _ = try? await store.client.saveAppleFolder(name: name, icon: newFolderIcon.isEmpty ? "📁" : newFolderIcon)
+                                newFolderName = ""
+                                showNewFolderSheet = false
+                                await reloadWorkspace()
+                            }
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showLockSheet) {
+            NavigationStack {
+                Form {
+                    Section(workspace?.hasLockPassword == true ? "验证锁定密码" : "设置备忘录锁定密码（4~64位）") {
+                        SecureField("输入密码...", text: $lockPasswordInput)
+                    }
+                }
+                .navigationTitle("备忘录加锁")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showLockSheet = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("确定") {
+                            let pw = lockPasswordInput
+                            guard !pw.isEmpty else { return }
+                            Task {
+                                let action = (workspace?.hasLockPassword == true) ? "verify" : "set_password"
+                                if let res = try? await store.client.manageAppleLock(body: ["action": action, "password": pw]),
+                                   let tok = res.lockToken {
+                                    lockToken = tok
+                                    if !editingNoteId.isEmpty {
+                                        _ = try? await store.client.manageAppleLock(body: [
+                                            "action": "toggle_note",
+                                            "note_id": editingNoteId,
+                                            "locked": !draftLocked,
+                                            "lock_token": tok
+                                        ])
+                                    }
+                                    lockPasswordInput = ""
+                                    showLockSheet = false
+                                    await reloadWorkspace(selectId: editingNoteId)
+                                } else {
+                                    store.showBanner("⚠️ 锁定密码验证失败")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
+    }
+
+    private var folderStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                let sc = workspace?.smartCounts
+                folderChip(id: "all", label: "📁 全部 (\(sc?.all ?? 0))")
+                folderChip(id: "pinned", label: "📌 置顶 (\(sc?.pinned ?? 0))")
+                if (sc?.locked ?? 0) > 0 {
+                    folderChip(id: "locked", label: "🔒 已锁定 (\(sc?.locked ?? 0))")
+                }
+                folderChip(id: "trash", label: "🗑️ 最近删除 (\(sc?.trash ?? 0))")
+                ForEach(workspace?.folders ?? []) { fld in
+                    folderChip(id: fld.folderId, label: "\(fld.icon) \(fld.name) (\(fld.noteCount ?? 0))")
+                }
+                Button("＋ 新建文件夹") {
+                    showNewFolderSheet = true
+                }
+                .font(.caption.bold())
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private func folderChip(id: String, label: String) -> some View {
+        let active = selectedFolderId == id
+        return Button {
+            selectedFolderId = id
+            editingNoteId = ""
+            Task { await reloadWorkspace() }
+        } label: {
+            Text(label)
+                .font(.caption.bold())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(active ? amberAccent : Color.primary.opacity(0.06))
+                .foregroundStyle(active ? Color.white : .primary)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var searchAndActionsBar: some View {
+        HStack(spacing: 8) {
+            TextField("搜索备忘录标题、正文或图片 OCR...", text: $searchQuery)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { Task { await reloadWorkspace() } }
+            Button("搜索") { Task { await reloadWorkspace() } }
+                .buttonStyle(.bordered)
+            if selectedFolderId == "trash" && !(workspace?.notes.isEmpty ?? true) {
+                Button("清空", role: .destructive) {
+                    Task {
+                        try? await store.client.trashActionAppleNote(action: "empty_trash")
+                        editingNoteId = ""
+                        await reloadWorkspace()
+                    }
+                }
+                .buttonStyle(.bordered)
+            } else {
+                Button("＋ 新建备忘录") {
+                    startBlankDraft()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(amberAccent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notesAndEditorBody: some View {
+        let notes = workspace?.notes ?? []
+        if isLoading && notes.isEmpty {
+            ProgressView("正在加载备忘录...")
+                .frame(maxWidth: .infinity, minHeight: 140)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                if notes.isEmpty {
+                    ContentUnavailableView("暂无备忘录", systemImage: "folder", description: Text("点击「＋ 新建备忘录」或在顶部输入「放到备忘录：…」"))
+                        .padding(.vertical, 10)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(notes) { n in
+                                let active = editingNoteId == n.noteId
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text((n.pinned == true ? "📌 " : "") + (n.isLocked == true ? "🔒 " : "") + (n.displayTitle ?? "新建备忘录"))
+                                        .font(.subheadline.bold())
+                                        .lineLimit(1)
+                                    Text(n.snippet ?? "")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    HStack {
+                                        Text(n.folderName ?? "默认备忘录")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        if let chk = n.checklistStats, chk.total > 0 {
+                                            Text("☑ \(chk.done)/\(chk.total)")
+                                                .font(.caption2.bold())
+                                                .foregroundStyle(amberAccent)
+                                        }
+                                    }
+                                }
+                                .padding(10)
+                                .frame(width: 210, alignment: .leading)
+                                .background(active ? amberAccent.opacity(0.14) : Color.primary.opacity(0.04))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(active ? amberAccent : Color.primary.opacity(0.08), lineWidth: active ? 1.5 : 1)
+                                )
+                                .onTapGesture {
+                                    loadNoteIntoEditor(n)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                editorCard
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var editorCard: some View {
+        let curNote = workspace?.notes.first(where: { $0.noteId == editingNoteId })
+        if let curNote, curNote.redactedLocked == true && selectedFolderId != "trash" {
+            VStack(spacing: 10) {
+                Text("🔒 此备忘录已锁定")
+                    .font(.headline)
+                SecureField("输入锁定密码...", text: $lockGatePassword)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 260)
+                Button("解锁查看") {
+                    Task {
+                        if let res = try? await store.client.manageAppleLock(body: ["action": "verify", "password": lockGatePassword]),
+                           let tok = res.lockToken {
+                            lockToken = tok
+                            lockGatePassword = ""
+                            await reloadWorkspace(selectId: curNote.noteId)
+                        } else {
+                            store.showBanner("⚠️ 锁定密码不正确")
+                        }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(amberAccent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(24)
+            .background(.background)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                if selectedFolderId == "trash", let curNote {
+                    HStack {
+                        Text("🗑️ 位于「最近删除」")
+                            .font(.caption.bold())
+                        Spacer()
+                        Button("↩ 恢复") {
+                            Task {
+                                try? await store.client.trashActionAppleNote(action: "restore", noteId: curNote.noteId)
+                                selectedFolderId = "all"
+                                await reloadWorkspace(selectId: curNote.noteId)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("永久删除", role: .destructive) {
+                            Task {
+                                try? await store.client.trashActionAppleNote(action: "delete_permanent", noteId: curNote.noteId)
+                                editingNoteId = ""
+                                await reloadWorkspace()
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    TextField("备忘录标题（首行自动同步）...", text: $draftTitle)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.headline)
+                    TextField("#标签", text: $draftTags)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 140)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Button("H1") { draftContent += "\n# 大标题" }
+                        Button("H2") { draftContent += "\n## 小标题" }
+                        Button("B") { draftContent += "**加粗**" }
+                        Button("☑ 清单") { draftContent += "\n- [ ] 核对事项" }
+                        Button("• 列表") { draftContent += "\n- 列表项" }
+                        Button("⊞ 表格") { draftContent += "\n| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |\n" }
+                    }
+                    .font(.caption.bold())
+                    .buttonStyle(.bordered)
+                }
+
+                LiveMarkdownEditor(
+                    text: $draftContent,
+                    placeholder: "记录长篇备忘录（支持大标题、核对清单、表格、#标签、语音与图片）...",
+                    minHeight: 160,
+                    maxHeight: 320
+                )
+
+                let combinedMedia = draftExistingMedia + draftNewMedia
+                if !combinedMedia.isEmpty {
+                    MediaThumbnailGridView(media: combinedMedia) { removed in
+                        draftExistingMedia.removeAll { $0.mediaId == removed.mediaId }
+                        draftNewMedia.removeAll { $0.mediaId == removed.mediaId }
+                        Task { try? await store.client.deleteMedia(mediaId: removed.mediaId) }
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Picker("文件夹", selection: $draftFolderId) {
+                        ForEach(workspace?.folders ?? []) { fld in
+                            Text("\(fld.icon) \(fld.name)").tag(fld.folderId)
+                        }
+                    }
+                    .frame(maxWidth: 170)
+
+                    Toggle("📌 置顶", isOn: $draftPinned)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    Spacer()
+                    Button(draftLocked ? "🔓 解锁" : "🔒 锁定") {
+                        if lockToken.isEmpty || workspace?.hasLockPassword != true {
+                            showLockSheet = true
+                        } else if !editingNoteId.isEmpty {
+                            Task {
+                                _ = try? await store.client.manageAppleLock(body: [
+                                    "action": "toggle_note",
+                                    "note_id": editingNoteId,
+                                    "locked": !draftLocked,
+                                    "lock_token": lockToken
+                                ])
+                                await reloadWorkspace(selectId: editingNoteId)
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .font(.caption)
+
+                HStack(spacing: 8) {
+                    ImageAttachPickerButton(pendingMedia: $draftNewMedia)
+                    VoiceMicButton(text: $draftContent, compact: false)
+                    Spacer()
+                    if !editingNoteId.isEmpty && selectedFolderId != "trash" {
+                        Button("🗑️ 删除", role: .destructive) {
+                            Task {
+                                try? await store.client.trashActionAppleNote(action: "trash", noteId: editingNoteId)
+                                editingNoteId = ""
+                                await reloadWorkspace()
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    Button("💾 保存备忘录") {
+                        saveDraftNote()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(amberAccent)
+                }
+            }
+            .padding(14)
+            .background(.background)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+    }
+
+    private func startBlankDraft() {
+        editingNoteId = ""
+        draftTitle = ""
+        draftTags = ""
+        draftContent = ""
+        draftPinned = false
+        draftLocked = false
+        draftExtract = false
+        draftExistingMedia = []
+        draftNewMedia = []
+        if !["all", "pinned", "locked", "trash"].contains(selectedFolderId) {
+            draftFolderId = selectedFolderId
+        } else {
+            draftFolderId = workspace?.defaultFolderId ?? ""
+        }
+    }
+
+    private func loadNoteIntoEditor(_ n: AppleNoteItemModel) {
+        editingNoteId = n.noteId
+        draftTitle = n.title ?? ""
+        draftTags = (n.tags ?? []).joined(separator: " ")
+        draftContent = n.content
+        draftFolderId = n.folderId ?? (workspace?.defaultFolderId ?? "")
+        draftPinned = n.pinned ?? false
+        draftLocked = n.isLocked ?? false
+        draftExtract = n.extractMemory ?? false
+        draftExistingMedia = n.media ?? []
+        draftNewMedia = []
+    }
+
+    private func saveDraftNote() {
+        let body: [String: Any] = [
+            "note_id": editingNoteId,
+            "folder_id": draftFolderId,
+            "title": draftTitle.trimmingCharacters(in: .whitespacesAndNewlines),
+            "content": draftContent.trimmingCharacters(in: .whitespacesAndNewlines),
+            "tags": draftTags,
+            "pinned": draftPinned,
+            "is_locked": draftLocked,
+            "extract_memory": draftExtract,
+            "media_ids": draftNewMedia.map(\.mediaId),
+            "lock_token": lockToken
+        ]
+        dismissAppKeyboard()
+        Task {
+            if let res = try? await store.client.saveAppleNote(body: body) {
+                store.showBanner("📒 备忘录已保存")
+                await reloadWorkspace(selectId: res.note.noteId)
+            }
+        }
+    }
+
+    private func reloadWorkspace(selectId: String = "") async {
+        isLoading = true
+        defer { isLoading = false }
+        if let res = try? await store.client.fetchAppleNotesWorkspace(
+            folderId: selectedFolderId,
+            query: searchQuery,
+            tag: selectedTag,
+            lockToken: lockToken
+        ) {
+            workspace = res
+            if !selectId.isEmpty, let match = res.notes.first(where: { $0.noteId == selectId }) {
+                loadNoteIntoEditor(match)
+            } else if !editingNoteId.isEmpty, let cur = res.notes.first(where: { $0.noteId == editingNoteId }) {
+                loadNoteIntoEditor(cur)
+            } else if let first = res.notes.first {
+                loadNoteIntoEditor(first)
+            } else {
+                startBlankDraft()
+            }
         }
     }
 }

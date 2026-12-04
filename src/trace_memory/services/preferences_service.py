@@ -170,6 +170,7 @@ DEFAULT_ENABLED_MODULES: dict[str, bool] = {
     "calendar": True,
     "focus": True,
     "notes": True,
+    "apple_notes": True,
     "journal": True,
     "countdown": True,
     "supervision": True,

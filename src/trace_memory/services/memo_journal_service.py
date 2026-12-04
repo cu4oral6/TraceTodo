@@ -9,9 +9,12 @@ isolated note/diary tables, supporting:
 from __future__ import annotations
 
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
+import hashlib
+import hmac
 import json
 import re
+import secrets
 from typing import Any
 
 from trace_memory.config import TraceMemoryConfig
@@ -22,8 +25,11 @@ from trace_memory.domain.notes import (
     beijing_now_iso,
     beijing_today_date,
     new_id,
+    to_beijing,
 )
+from trace_memory.domain.memories import parse_iso_datetime
 from trace_memory.domain.proposals import NotFoundError, ValidationError
+from trace_memory.storage.vector_store import NOTES_COLLECTION
 from trace_memory.llm.openai_compat import _post_json_with_retry
 from trace_memory.services.dream_service import DreamService
 from trace_memory.services.guard_service import RateLimitAndQuotaService
@@ -171,11 +177,12 @@ class MemoAndJournalService:
         lim = max(1, min(200, int(limit or 80)))
         off = max(0, int(offset or 0))
 
-        # Gather all non-journal, non-synthetic active notes for tag facets, search & accurate pagination
+        # Gather all non-journal, non-apple-note, non-synthetic active notes for tag facets, search & accurate pagination
         all_rows = self.db.query_all(
             """
             SELECT * FROM raw_notes
              WHERE space_id = ? AND is_forgotten = 0
+               AND trashed_at = ''
                AND note_kind IN ('memo', 'note')
                AND content NOT LIKE '[Task %'
              ORDER BY pinned DESC, updated_at DESC
@@ -241,7 +248,7 @@ class MemoAndJournalService:
         note_id = str(payload.get("note_id") or "").strip()
         existing = self.note_repo.get(sp, note_id) if note_id else None
         if note_id and existing is None:
-            raise NotFoundError(f"备忘录 {note_id!r} 不存在或已删除")
+            raise NotFoundError(f"便签 {note_id!r} 不存在或已删除")
 
         title = str(payload.get("title") if "title" in payload else (existing.title if existing else "")).strip()[:200]
         raw_content = str(
@@ -250,9 +257,9 @@ class MemoAndJournalService:
         media_ids = tuple(str(m).strip() for m in (payload.get("media_ids") or ()) if str(m).strip())
 
         if not raw_content and not title and not media_ids and existing is None:
-            raise ValidationError("备忘录内容或附图不能为空")
+            raise ValidationError("便签内容或附图不能为空")
         if not raw_content:
-            raw_content = title or "[图片备忘]"
+            raw_content = title or "[图片便签]"
 
         pinned = bool(payload["pinned"]) if "pinned" in payload else (existing.pinned if existing else False)
         extract_mem = (
@@ -324,7 +331,7 @@ class MemoAndJournalService:
         sp = (space_id or "default").strip() or "default"
         existing = self.note_repo.get(sp, note_id)
         if existing is None:
-            raise NotFoundError(f"备忘录 {note_id!r} 不存在")
+            raise NotFoundError(f"便签 {note_id!r} 不存在")
         updated = RawNote(
             note_id=existing.note_id,
             space_id=sp,
@@ -402,7 +409,7 @@ class MemoAndJournalService:
             """
             SELECT note_id, title, content
               FROM raw_notes
-             WHERE space_id = ? AND is_forgotten = 0
+             WHERE space_id = ? AND is_forgotten = 0 AND trashed_at = ''
                AND note_kind IN ('memo', 'note')
                AND content NOT LIKE '[Task %'
                AND substr(event_time, 1, 10) = ?
@@ -744,3 +751,852 @@ class MemoAndJournalService:
             "day_footprint": fp,
             "dream_report": dream_report,
         }
+
+    # ------------------------------------------------------------------
+    # Apple Notes Module (`note_kind = 'apple_note'`, Folders + Lock + Trash + Checklists)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _default_folder_id(sp: str) -> str:
+        return f"fld_default_{hashlib.md5(sp.encode('utf-8')).hexdigest()[:10]}"
+
+    def ensure_default_apple_folder(self, space_id: str) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        default_fid = self._default_folder_id(sp)
+        row = self.db.query_one(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? AND folder_id = ?",
+            (sp, default_fid),
+        )
+        if row is not None:
+            return dict(row)
+        existing_any = self.db.query_one(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? ORDER BY sort_order ASC, created_at ASC LIMIT 1",
+            (sp,),
+        )
+        if existing_any is not None:
+            return dict(existing_any)
+        now = beijing_now_iso()
+        with self.db.transaction() as conn:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO apple_note_folders (
+                    folder_id, space_id, name, icon, sort_order, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (default_fid, sp, "默认备忘录", "📒", 0, now, now),
+            )
+        created = self.db.query_one(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? AND folder_id = ?",
+            (sp, default_fid),
+        )
+        return dict(created) if created is not None else {
+            "folder_id": default_fid,
+            "space_id": sp,
+            "name": "默认备忘录",
+            "icon": "📒",
+            "sort_order": 0,
+            "created_at": now,
+            "updated_at": now,
+        }
+
+    def resolve_apple_folder_id(self, space_id: str, folder_id: str = "", folder_hint: str = "") -> str:
+        sp = (space_id or "default").strip() or "default"
+        default_folder = self.ensure_default_apple_folder(sp)
+        default_fid = str(default_folder["folder_id"])
+        rows = self.db.query_all(
+            "SELECT folder_id, name FROM apple_note_folders WHERE space_id = ? ORDER BY sort_order ASC, created_at ASC",
+            (sp,),
+        )
+        fid_clean = (folder_id or "").strip()
+        if fid_clean and any(str(r["folder_id"]) == fid_clean for r in rows):
+            return fid_clean
+        hint_clean = (folder_hint or "").strip().lower()
+        if hint_clean:
+            for r in rows:
+                if str(r["name"] or "").strip().lower() == hint_clean:
+                    return str(r["folder_id"])
+            for r in rows:
+                rname = str(r["name"] or "").strip().lower()
+                if hint_clean in rname or rname in hint_clean:
+                    return str(r["folder_id"])
+        return default_fid
+
+    def _get_lock_record(self, space_id: str) -> dict[str, str] | None:
+        row = self.db.query_one(
+            "SELECT value_json FROM system_settings WHERE key = ?",
+            (f"apple_notes_lock:{space_id}",),
+        )
+        if row is None:
+            return None
+        try:
+            data = json.loads(row["value_json"] or "{}")
+            if isinstance(data, dict) and data.get("hash") and data.get("salt"):
+                return {"salt": str(data["salt"]), "hash": str(data["hash"])}
+        except (TypeError, json.JSONDecodeError):
+            pass
+        return None
+
+    @staticmethod
+    def _hash_lock_password(password: str, salt: str) -> str:
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+        return dk.hex()
+
+    @staticmethod
+    def _make_lock_token(space_id: str, lock_hash: str) -> str:
+        msg = f"apple_lock:{space_id}".encode("utf-8")
+        return hmac.new(lock_hash.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+
+    def is_apple_lock_unlocked(self, space_id: str, lock_token: str) -> bool:
+        sp = (space_id or "default").strip() or "default"
+        tok = (lock_token or "").strip()
+        if not tok:
+            return False
+        rec = self._get_lock_record(sp)
+        if rec is None:
+            return False
+        expected = self._make_lock_token(sp, rec["hash"])
+        return hmac.compare_digest(tok, expected)
+
+    def manage_apple_lock(self, space_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        action = str(payload.get("action") or "").strip().lower()
+        rec = self._get_lock_record(sp)
+
+        if action == "set_password":
+            new_pw = str(payload.get("password") or "")
+            old_pw = str(payload.get("old_password") or "")
+            if len(new_pw) < 4 or len(new_pw) > 64:
+                raise ValidationError("备忘录锁定密码长度须为 4~64 位")
+            if rec is not None:
+                old_hash = self._hash_lock_password(old_pw, rec["salt"])
+                if not hmac.compare_digest(old_hash, rec["hash"]):
+                    raise ValidationError("原锁定密码不正确")
+            salt = secrets.token_hex(16)
+            pw_hash = self._hash_lock_password(new_pw, salt)
+            now = beijing_now_iso()
+            with self.db.transaction() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO system_settings (key, value_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET
+                        value_json = excluded.value_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        f"apple_notes_lock:{sp}",
+                        json.dumps({"salt": salt, "hash": pw_hash}, ensure_ascii=False),
+                        now,
+                    ),
+                )
+            token = self._make_lock_token(sp, pw_hash)
+            return {"has_lock_password": True, "unlocked": True, "lock_token": token}
+
+        if action == "verify":
+            pw = str(payload.get("password") or "")
+            if rec is None:
+                raise ValidationError("尚未设置备忘录锁定密码")
+            cand_hash = self._hash_lock_password(pw, rec["salt"])
+            if not hmac.compare_digest(cand_hash, rec["hash"]):
+                raise ValidationError("备忘录锁定密码不正确")
+            token = self._make_lock_token(sp, rec["hash"])
+            return {"verified": True, "has_lock_password": True, "unlocked": True, "lock_token": token}
+
+        if action == "toggle_note":
+            note_id = str(payload.get("note_id") or "").strip()
+            if not note_id:
+                raise ValidationError("缺少 note_id")
+            existing = self.note_repo.get(sp, note_id)
+            if existing is None or existing.note_kind != "apple_note":
+                raise NotFoundError(f"备忘录 {note_id!r} 不存在")
+            if rec is None:
+                raise ValidationError("请先设置备忘录锁定密码")
+            lock_token = str(payload.get("lock_token") or "").strip()
+            pw = str(payload.get("password") or "")
+            authorized = self.is_apple_lock_unlocked(sp, lock_token)
+            if not authorized and pw:
+                cand_hash = self._hash_lock_password(pw, rec["salt"])
+                if hmac.compare_digest(cand_hash, rec["hash"]):
+                    authorized = True
+                    lock_token = self._make_lock_token(sp, rec["hash"])
+            if not authorized:
+                raise ValidationError("请先输入锁定密码验证后再操作已锁定备忘录")
+
+            target_locked = bool(payload.get("locked", not existing.is_locked))
+            updated = RawNote(
+                note_id=existing.note_id,
+                space_id=sp,
+                content=existing.content,
+                source_type=existing.source_type,
+                actor_id=existing.actor_id,
+                revision=existing.revision + 1,
+                is_forgotten=False,
+                forgotten_spans=existing.forgotten_spans,
+                event_time=existing.event_time,
+                created_at=existing.created_at,
+                updated_at=beijing_now_iso(),
+                note_kind="apple_note",
+                title=existing.title,
+                pinned=existing.pinned,
+                tags=existing.tags,
+                mood="",
+                journal_date="",
+                extract_memory=False if target_locked else existing.extract_memory,
+                folder_id=existing.folder_id,
+                is_locked=target_locked,
+                trashed_at=existing.trashed_at,
+            )
+            self.note_repo.save(updated)
+            if target_locked:
+                try:
+                    self.ingest_service.vector_lifecycle.vector_store.delete(NOTES_COLLECTION, updated.note_id)
+                except Exception:
+                    pass
+            else:
+                self._dispatch_note_processing(sp, updated, existing.actor_id)
+            if self.sync_tracker is not None:
+                self.sync_tracker.bump(sp, reason="apple_note_lock_toggled")
+            folders_map = {
+                str(r["folder_id"]): str(r["name"])
+                for r in self.db.query_all("SELECT folder_id, name FROM apple_note_folders WHERE space_id = ?", (sp,))
+            }
+            enriched = self._enrich_apple_note(sp, updated, unlocked=True, folders_map=folders_map)
+            return {
+                "note": enriched,
+                "has_lock_password": True,
+                "unlocked": True,
+                "lock_token": lock_token or self._make_lock_token(sp, rec["hash"]),
+            }
+
+        raise ValidationError(f"不支持的锁定操作: {action!r}")
+
+    def save_apple_folder(self, space_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        self.ensure_default_apple_folder(sp)
+        folder_id = str(payload.get("folder_id") or "").strip()
+        name = str(payload.get("name") or "").strip()[:40]
+        icon = str(payload.get("icon") or "📁").strip()[:8] or "📁"
+        if not name:
+            raise ValidationError("文件夹名称不能为空")
+        now = beijing_now_iso()
+        if folder_id:
+            existing = self.db.query_one(
+                "SELECT * FROM apple_note_folders WHERE space_id = ? AND folder_id = ?",
+                (sp, folder_id),
+            )
+            if existing is None:
+                raise NotFoundError(f"文件夹 {folder_id!r} 不存在")
+            with self.db.transaction() as conn:
+                conn.execute(
+                    "UPDATE apple_note_folders SET name = ?, icon = ?, updated_at = ? WHERE space_id = ? AND folder_id = ?",
+                    (name, icon, now, sp, folder_id),
+                )
+            fid = folder_id
+        else:
+            fid = new_id("fld")
+            max_row = self.db.query_one(
+                "SELECT COALESCE(MAX(sort_order), 0) AS mx FROM apple_note_folders WHERE space_id = ?",
+                (sp,),
+            )
+            next_order = int(max_row["mx"] or 0) + 1 if max_row is not None else 1
+            with self.db.transaction() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO apple_note_folders (folder_id, space_id, name, icon, sort_order, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (fid, sp, name, icon, next_order, now, now),
+                )
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(sp, reason="apple_folder_saved")
+        row = self.db.query_one(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? AND folder_id = ?",
+            (sp, fid),
+        )
+        return {"folder": dict(row) if row is not None else {"folder_id": fid, "space_id": sp, "name": name, "icon": icon}}
+
+    def delete_apple_folder(self, space_id: str, folder_id: str) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        fid = (folder_id or "").strip()
+        if not fid:
+            raise ValidationError("缺少 folder_id")
+        all_folders = self.db.query_all(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? ORDER BY sort_order ASC, created_at ASC",
+            (sp,),
+        )
+        target = next((dict(r) for r in all_folders if str(r["folder_id"]) == fid), None)
+        if target is None:
+            raise NotFoundError(f"文件夹 {fid!r} 不存在")
+        if len(all_folders) <= 1 or fid == self._default_folder_id(sp):
+            if fid == self._default_folder_id(sp):
+                raise ValidationError("默认备忘录文件夹不可删除")
+            raise ValidationError("至少保留一个备忘录文件夹")
+
+        fallback_fid = self._default_folder_id(sp)
+        if not any(str(r["folder_id"]) == fallback_fid for r in all_folders if str(r["folder_id"]) != fid):
+            other = next(r for r in all_folders if str(r["folder_id"]) != fid)
+            fallback_fid = str(other["folder_id"])
+
+        now = beijing_now_iso()
+        with self.db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE raw_notes
+                   SET folder_id = ?, updated_at = ?
+                 WHERE space_id = ? AND note_kind = 'apple_note' AND folder_id = ?
+                """,
+                (fallback_fid, now, sp, fid),
+            )
+            conn.execute(
+                "DELETE FROM apple_note_folders WHERE space_id = ? AND folder_id = ?",
+                (sp, fid),
+            )
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(sp, reason="apple_folder_deleted")
+        return {"deleted": True, "folder_id": fid, "moved_to_folder_id": fallback_fid}
+
+    @staticmethod
+    def _derive_apple_display_title_and_snippet(n: RawNote, *, redacted: bool) -> tuple[str, str]:
+        if redacted:
+            dt = n.title.strip() or "已锁定备忘录"
+            return dt, "🔒 已锁定 · 输入密码查看"
+        raw = n.visible_content()
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        clean_lines = [
+            re.sub(r"^(?:#{1,6}\s*|[-*]\s*(?:\[[ xX]\]\s*)?|\d+[.)、]\s*)", "", ln).strip()
+            for ln in lines
+        ]
+        display_title = n.title.strip() or (clean_lines[0] if clean_lines else "") or "新建备忘录"
+        snippet_parts = []
+        for idx, cl in enumerate(clean_lines):
+            if idx == 0 and (cl == display_title or not n.title.strip()):
+                continue
+            if cl:
+                snippet_parts.append(cl)
+            if len(" ".join(snippet_parts)) >= 90:
+                break
+        snippet = " ".join(snippet_parts)[:90]
+        if not snippet and lines and not n.title.strip():
+            snippet = ""
+        elif not snippet and raw.strip() and raw.strip() != display_title:
+            snippet = raw.strip().replace("\n", " ")[:90]
+        return display_title, snippet
+
+    @staticmethod
+    def _apple_checklist_stats(content: str) -> dict[str, int]:
+        total = 0
+        done = 0
+        for ln in (content or "").splitlines():
+            m = re.match(r"^\s*[-*]\s*\[([ xX])\]\s+", ln)
+            if m:
+                total += 1
+                if m.group(1).lower() == "x":
+                    done += 1
+        return {"total": total, "done": done}
+
+    @staticmethod
+    def _apple_time_group(n: RawNote, *, in_trash: bool) -> str:
+        if in_trash:
+            return "最近删除"
+        if n.pinned:
+            return "📌 置顶"
+        ref_str = n.updated_at or n.created_at
+        dt = parse_iso_datetime(ref_str)
+        if dt is None:
+            return "更早"
+        note_date = to_beijing(dt).date()
+        today = date.fromisoformat(beijing_today_date())
+        delta = (today - note_date).days
+        if delta <= 0:
+            return "今天"
+        if delta == 1:
+            return "昨天"
+        if delta <= 7:
+            return "过去 7 天"
+        if delta <= 30:
+            return "过去 30 天"
+        return f"{note_date.year}年{note_date.month:02d}月"
+
+    def _enrich_apple_note(
+        self,
+        space_id: str,
+        n: RawNote,
+        *,
+        unlocked: bool,
+        folders_map: dict[str, str],
+        media_list: list[dict[str, Any]] | None = None,
+        in_trash: bool = False,
+    ) -> dict[str, Any]:
+        redacted = bool(n.is_locked and not unlocked)
+        d = n.to_dict()
+        display_title, snippet = self._derive_apple_display_title_and_snippet(n, redacted=redacted)
+        if redacted:
+            d["content"] = ""
+            d["media"] = []
+            d["checklist_stats"] = {"total": 0, "done": 0}
+        else:
+            if media_list is None:
+                media_list = self.media_service.list_for_notes(space_id, [n.note_id]).get(n.note_id, [])
+            d["media"] = media_list
+            d["checklist_stats"] = self._apple_checklist_stats(d["content"])
+        d["redacted_locked"] = redacted
+        d["display_title"] = display_title
+        d["snippet"] = snippet
+        d["folder_name"] = folders_map.get(n.folder_id, "默认备忘录")
+        d["time_group"] = self._apple_time_group(n, in_trash=in_trash)
+        return d
+
+    def list_apple_notes_workspace(
+        self,
+        *,
+        space_id: str,
+        folder_id: str = "all",
+        q: str = "",
+        tag: str = "",
+        lock_token: str = "",
+        limit: int = 120,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        default_folder = self.ensure_default_apple_folder(sp)
+        default_fid = str(default_folder["folder_id"])
+        folder_rows = self.db.query_all(
+            "SELECT * FROM apple_note_folders WHERE space_id = ? ORDER BY sort_order ASC, created_at ASC",
+            (sp,),
+        )
+        folders_map = {str(r["folder_id"]): str(r["name"]) for r in folder_rows}
+
+        all_rows = self.db.query_all(
+            """
+            SELECT * FROM raw_notes
+             WHERE space_id = ? AND is_forgotten = 0 AND note_kind = 'apple_note'
+             ORDER BY pinned DESC, updated_at DESC
+            """,
+            (sp,),
+        )
+        all_notes = [_row_to_note(r) for r in all_rows]
+        has_lock_password = self._get_lock_record(sp) is not None
+        unlocked = self.is_apple_lock_unlocked(sp, lock_token)
+
+        active_notes = [n for n in all_notes if not n.trashed_at]
+        trashed_notes = [n for n in all_notes if bool(n.trashed_at)]
+
+        folder_counts: Counter[str] = Counter()
+        tag_counter: Counter[str] = Counter()
+        for n in active_notes:
+            eff_fid = n.folder_id if n.folder_id in folders_map else default_fid
+            folder_counts[eff_fid] += 1
+            if not (n.is_locked and not unlocked):
+                for t in n.tags:
+                    tag_counter[t] += 1
+
+        folders_out = [
+            {
+                "folder_id": str(r["folder_id"]),
+                "space_id": sp,
+                "name": str(r["name"]),
+                "icon": str(r["icon"] or "📁"),
+                "sort_order": int(r["sort_order"] or 0),
+                "is_default": str(r["folder_id"]) == default_fid,
+                "note_count": int(folder_counts.get(str(r["folder_id"]), 0)),
+            }
+            for r in folder_rows
+        ]
+        smart_counts = {
+            "all": len(active_notes),
+            "pinned": sum(1 for n in active_notes if n.pinned),
+            "locked": sum(1 for n in active_notes if n.is_locked),
+            "trash": len(trashed_notes),
+        }
+
+        sel = (folder_id or "all").strip() or "all"
+        in_trash = sel == "trash"
+        if in_trash:
+            filtered = list(trashed_notes)
+        elif sel == "all":
+            filtered = list(active_notes)
+        elif sel == "pinned":
+            filtered = [n for n in active_notes if n.pinned]
+        elif sel == "locked":
+            filtered = [n for n in active_notes if n.is_locked]
+        else:
+            filtered = [
+                n for n in active_notes if (n.folder_id if n.folder_id in folders_map else default_fid) == sel
+            ]
+
+        clean_tag = (tag or "").strip().lstrip("#")
+        if clean_tag and not in_trash:
+            filtered = [n for n in filtered if clean_tag in n.tags and not (n.is_locked and not unlocked)]
+
+        media_map = self.media_service.list_for_notes(sp, [n.note_id for n in filtered])
+        clean_q = (q or "").strip().lower()
+        if clean_q:
+            matched: list[RawNote] = []
+            for n in filtered:
+                if clean_q in n.title.lower():
+                    matched.append(n)
+                    continue
+                if n.is_locked and not unlocked:
+                    continue
+                if clean_q in n.visible_content().lower() or any(clean_q in t.lower() for t in n.tags):
+                    matched.append(n)
+                    continue
+                m_list = media_map.get(n.note_id, [])
+                if any(
+                    clean_q in str(m.get("ocr_text") or "").lower()
+                    or clean_q in str(m.get("caption") or "").lower()
+                    for m in m_list
+                ):
+                    matched.append(n)
+            filtered = matched
+
+        if in_trash:
+            filtered.sort(key=lambda x: x.trashed_at or x.updated_at, reverse=True)
+        else:
+            pinned_part = sorted([n for n in filtered if n.pinned], key=lambda x: x.updated_at, reverse=True)
+            unpinned_part = sorted([n for n in filtered if not n.pinned], key=lambda x: x.updated_at, reverse=True)
+            filtered = pinned_part + unpinned_part
+
+        lim = max(1, min(300, int(limit or 120)))
+        off = max(0, int(offset or 0))
+        total_cnt = len(filtered)
+        paged = filtered[off : off + lim]
+
+        notes_out = [
+            self._enrich_apple_note(
+                sp,
+                n,
+                unlocked=unlocked,
+                folders_map=folders_map,
+                media_list=media_map.get(n.note_id, []),
+                in_trash=in_trash,
+            )
+            for n in paged
+        ]
+
+        return {
+            "space_id": sp,
+            "folder_id": sel,
+            "default_folder_id": default_fid,
+            "folders": folders_out,
+            "smart_counts": smart_counts,
+            "tags_catalog": [{"tag": k, "count": v} for k, v in tag_counter.most_common(30)],
+            "has_lock_password": has_lock_password,
+            "unlocked": unlocked,
+            "notes": notes_out,
+            "total": total_cnt,
+            "limit": lim,
+            "offset": off,
+            "has_more": (off + len(notes_out)) < total_cnt,
+        }
+
+    def save_apple_note(
+        self,
+        *,
+        space_id: str,
+        payload: dict[str, Any],
+        actor_id: str = "user",
+    ) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        note_id = str(payload.get("note_id") or "").strip()
+        existing = self.note_repo.get(sp, note_id) if note_id else None
+        if note_id and (existing is None or existing.note_kind != "apple_note"):
+            raise NotFoundError(f"备忘录 {note_id!r} 不存在或已删除")
+
+        lock_token = str(payload.get("lock_token") or "").strip()
+        if existing is not None and existing.is_locked and not self.is_apple_lock_unlocked(sp, lock_token):
+            raise ValidationError("此备忘录已锁定，请先输入锁定密码解锁后再编辑")
+
+        raw_content = str(
+            payload.get("content") if "content" in payload else (existing.content if existing else "")
+        ).strip()
+        explicit_title = str(
+            payload.get("title") if "title" in payload else (existing.title if existing else "")
+        ).strip()[:200]
+        media_ids = tuple(str(m).strip() for m in (payload.get("media_ids") or ()) if str(m).strip())
+
+        if not raw_content and not explicit_title and not media_ids and existing is None:
+            raise ValidationError("备忘录内容或附图不能为空")
+        if not raw_content:
+            raw_content = explicit_title or "[图片备忘录]"
+
+        # Apple Notes convention: auto-derive title from first non-empty line if title is omitted
+        if not explicit_title:
+            first_ln = next((ln.strip() for ln in raw_content.splitlines() if ln.strip()), "")
+            explicit_title = re.sub(r"^(?:#{1,6}\s*|[-*]\s*(?:\[[ xX]\]\s*)?|\d+[.)、]\s*)", "", first_ln).strip()[:80]
+
+        pinned = bool(payload["pinned"]) if "pinned" in payload else (existing.pinned if existing else False)
+        is_locked = bool(payload["is_locked"]) if "is_locked" in payload else (existing.is_locked if existing else False)
+        if is_locked and self._get_lock_record(sp) is None:
+            raise ValidationError("请先设置备忘录锁定密码")
+        extract_mem = (
+            False
+            if is_locked
+            else (
+                bool(payload["extract_memory"])
+                if "extract_memory" in payload
+                else (existing.extract_memory if existing else False)
+            )
+        )
+        folder_id = self.resolve_apple_folder_id(
+            sp,
+            folder_id=str(payload.get("folder_id") if "folder_id" in payload else (existing.folder_id if existing else "")),
+            folder_hint=str(payload.get("folder_hint") or ""),
+        )
+        explicit_tags = payload.get("tags") if "tags" in payload else (list(existing.tags) if existing else [])
+        merged_tags = extract_combined_tags(raw_content, explicit_tags)
+        now_iso = beijing_now_iso()
+
+        if existing is not None:
+            content_changed = (
+                (raw_content != existing.content)
+                or (explicit_title != existing.title)
+                or (folder_id != existing.folder_id)
+                or (is_locked != existing.is_locked)
+            )
+            target_note = RawNote(
+                note_id=existing.note_id,
+                space_id=sp,
+                content=raw_content,
+                source_type="web",
+                actor_id=actor_id,
+                revision=existing.revision + (1 if content_changed else 0),
+                is_forgotten=False,
+                forgotten_spans=existing.forgotten_spans,
+                event_time=existing.event_time,
+                created_at=existing.created_at,
+                updated_at=now_iso,
+                note_kind="apple_note",
+                title=explicit_title,
+                pinned=pinned,
+                tags=merged_tags,
+                mood="",
+                journal_date="",
+                extract_memory=extract_mem,
+                folder_id=folder_id,
+                is_locked=is_locked,
+                trashed_at=existing.trashed_at,
+            )
+        else:
+            target_note = RawNote(
+                note_id=new_id("note"),
+                space_id=sp,
+                content=raw_content,
+                source_type="web",
+                actor_id=actor_id,
+                revision=1,
+                event_time=now_iso,
+                created_at=now_iso,
+                updated_at=now_iso,
+                note_kind="apple_note",
+                title=explicit_title,
+                pinned=pinned,
+                tags=merged_tags,
+                extract_memory=extract_mem,
+                folder_id=folder_id,
+                is_locked=is_locked,
+                trashed_at="",
+            )
+
+        self.note_repo.save(target_note)
+        if media_ids:
+            self.media_service.bind_to_note(sp, target_note.note_id, media_ids)
+        job_id = ""
+        if not target_note.is_locked and not target_note.trashed_at:
+            job_id = self._dispatch_note_processing(sp, target_note, actor_id)
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(sp, reason="apple_note_saved")
+
+        folders_map = {
+            str(r["folder_id"]): str(r["name"])
+            for r in self.db.query_all("SELECT folder_id, name FROM apple_note_folders WHERE space_id = ?", (sp,))
+        }
+        unlocked = self.is_apple_lock_unlocked(sp, lock_token)
+        return {
+            "note": self._enrich_apple_note(sp, target_note, unlocked=unlocked, folders_map=folders_map),
+            "job_id": job_id,
+        }
+
+    def toggle_apple_note_pin(self, *, space_id: str, note_id: str, pinned: bool, lock_token: str = "") -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        existing = self.note_repo.get(sp, note_id)
+        if existing is None or existing.note_kind != "apple_note":
+            raise NotFoundError(f"备忘录 {note_id!r} 不存在")
+        updated = RawNote(
+            note_id=existing.note_id,
+            space_id=sp,
+            content=existing.content,
+            source_type=existing.source_type,
+            actor_id=existing.actor_id,
+            revision=existing.revision,
+            is_forgotten=existing.is_forgotten,
+            forgotten_spans=existing.forgotten_spans,
+            event_time=existing.event_time,
+            created_at=existing.created_at,
+            updated_at=beijing_now_iso(),
+            note_kind="apple_note",
+            title=existing.title,
+            pinned=bool(pinned),
+            tags=existing.tags,
+            mood="",
+            journal_date="",
+            extract_memory=existing.extract_memory,
+            folder_id=existing.folder_id,
+            is_locked=existing.is_locked,
+            trashed_at=existing.trashed_at,
+        )
+        self.note_repo.save(updated)
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(sp, reason="apple_note_pin_toggled")
+        folders_map = {
+            str(r["folder_id"]): str(r["name"])
+            for r in self.db.query_all("SELECT folder_id, name FROM apple_note_folders WHERE space_id = ?", (sp,))
+        }
+        return {"note": self._enrich_apple_note(sp, updated, unlocked=self.is_apple_lock_unlocked(sp, lock_token), folders_map=folders_map)}
+
+    def move_apple_note(self, *, space_id: str, note_id: str, folder_id: str, lock_token: str = "") -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        existing = self.note_repo.get(sp, note_id)
+        if existing is None or existing.note_kind != "apple_note":
+            raise NotFoundError(f"备忘录 {note_id!r} 不存在")
+        target_fid = self.resolve_apple_folder_id(sp, folder_id=folder_id)
+        updated = RawNote(
+            note_id=existing.note_id,
+            space_id=sp,
+            content=existing.content,
+            source_type=existing.source_type,
+            actor_id=existing.actor_id,
+            revision=existing.revision,
+            is_forgotten=existing.is_forgotten,
+            forgotten_spans=existing.forgotten_spans,
+            event_time=existing.event_time,
+            created_at=existing.created_at,
+            updated_at=beijing_now_iso(),
+            note_kind="apple_note",
+            title=existing.title,
+            pinned=existing.pinned,
+            tags=existing.tags,
+            mood="",
+            journal_date="",
+            extract_memory=existing.extract_memory,
+            folder_id=target_fid,
+            is_locked=existing.is_locked,
+            trashed_at="",
+        )
+        self.note_repo.save(updated)
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(sp, reason="apple_note_moved")
+        folders_map = {
+            str(r["folder_id"]): str(r["name"])
+            for r in self.db.query_all("SELECT folder_id, name FROM apple_note_folders WHERE space_id = ?", (sp,))
+        }
+        return {"note": self._enrich_apple_note(sp, updated, unlocked=self.is_apple_lock_unlocked(sp, lock_token), folders_map=folders_map)}
+
+    def trash_action_apple_note(
+        self,
+        *,
+        space_id: str,
+        action: str,
+        note_id: str = "",
+        actor_id: str = "user",
+    ) -> dict[str, Any]:
+        sp = (space_id or "default").strip() or "default"
+        act = (action or "").strip().lower()
+        if act == "empty_trash":
+            rows = self.db.query_all(
+                """
+                SELECT note_id FROM raw_notes
+                 WHERE space_id = ? AND is_forgotten = 0 AND note_kind = 'apple_note' AND trashed_at != ''
+                """,
+                (sp,),
+            )
+            deleted_count = 0
+            for r in rows:
+                try:
+                    self.ingest_service.forget_note(space_id=sp, note_id=str(r["note_id"]), actor_id=actor_id)
+                    deleted_count += 1
+                except NotFoundError:
+                    pass
+            if self.sync_tracker is not None:
+                self.sync_tracker.bump(sp, reason="apple_trash_emptied")
+            return {"action": "empty_trash", "deleted_count": deleted_count}
+
+        nid = (note_id or "").strip()
+        if not nid:
+            raise ValidationError("缺少 note_id")
+        existing = self.note_repo.get(sp, nid)
+        if existing is None or existing.note_kind != "apple_note":
+            raise NotFoundError(f"备忘录 {nid!r} 不存在")
+
+        if act == "trash":
+            updated = RawNote(
+                note_id=existing.note_id,
+                space_id=sp,
+                content=existing.content,
+                source_type=existing.source_type,
+                actor_id=existing.actor_id,
+                revision=existing.revision,
+                is_forgotten=False,
+                forgotten_spans=existing.forgotten_spans,
+                event_time=existing.event_time,
+                created_at=existing.created_at,
+                updated_at=beijing_now_iso(),
+                note_kind="apple_note",
+                title=existing.title,
+                pinned=False,
+                tags=existing.tags,
+                mood="",
+                journal_date="",
+                extract_memory=existing.extract_memory,
+                folder_id=existing.folder_id,
+                is_locked=existing.is_locked,
+                trashed_at=beijing_now_iso(),
+            )
+            self.note_repo.save(updated)
+            try:
+                self.ingest_service.vector_lifecycle.vector_store.delete(NOTES_COLLECTION, updated.note_id)
+            except Exception:
+                pass
+            if self.sync_tracker is not None:
+                self.sync_tracker.bump(sp, reason="apple_note_trashed")
+            return {"action": "trash", "note_id": nid, "trashed": True}
+
+        if act == "restore":
+            target_fid = self.resolve_apple_folder_id(sp, folder_id=existing.folder_id)
+            updated = RawNote(
+                note_id=existing.note_id,
+                space_id=sp,
+                content=existing.content,
+                source_type=existing.source_type,
+                actor_id=existing.actor_id,
+                revision=existing.revision,
+                is_forgotten=False,
+                forgotten_spans=existing.forgotten_spans,
+                event_time=existing.event_time,
+                created_at=existing.created_at,
+                updated_at=beijing_now_iso(),
+                note_kind="apple_note",
+                title=existing.title,
+                pinned=existing.pinned,
+                tags=existing.tags,
+                mood="",
+                journal_date="",
+                extract_memory=existing.extract_memory,
+                folder_id=target_fid,
+                is_locked=existing.is_locked,
+                trashed_at="",
+            )
+            self.note_repo.save(updated)
+            if not updated.is_locked:
+                self._dispatch_note_processing(sp, updated, actor_id)
+            if self.sync_tracker is not None:
+                self.sync_tracker.bump(sp, reason="apple_note_restored")
+            return {"action": "restore", "note_id": nid, "folder_id": target_fid}
+
+        if act == "delete_permanent":
+            out = self.ingest_service.forget_note(space_id=sp, note_id=nid, actor_id=actor_id)
+            if self.sync_tracker is not None:
+                self.sync_tracker.bump(sp, reason="apple_note_deleted_permanent")
+            return {"action": "delete_permanent", "note_id": nid, "forget": out}
+
+        raise ValidationError(f"不支持的废纸篓操作: {act!r}")

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 import urllib.request
 
 from trace_memory.domain.exceptions import StructuredOutputError
-from trace_memory.domain.memories import MemoryItem, parse_iso_datetime
+from trace_memory.domain.memories import MemoryItem, _normalize_subtasks, parse_iso_datetime
 from trace_memory.domain.notes import (
     RawNote,
     beijing_now,
@@ -31,6 +31,7 @@ from trace_memory.domain.notes import (
 )
 from trace_memory.domain.proposals import RelationSpec, TraceMemoryError
 from trace_memory.domain.relations import extract_relations_from_markdown, slugify_permalink
+from trace_memory.domain.directives import parse_subtask_split_directive
 from trace_memory.llm.mock_provider import DeterministicLLMProvider, SemanticHashEmbedder
 from trace_memory.llm.protocol import (
     AskSynthesis,
@@ -227,6 +228,7 @@ _ALLOWED_CHANGED_FIELDS = frozenset(
         "urgency",
         "assignee",
         "task_status",
+        "subtasks",
         "location",
         "details",
         "value",
@@ -597,6 +599,10 @@ class OpenAICompatLLMProvider:
             "   注意：当用户给出明确时间段（如「今天21:00-23:00，我要写作业」「晚上9点到11点」），"
             "必须设置 start_at 为开始时间、due_at 为结束时间、duration_minutes 为持续分钟数（如 120）、is_all_day=false。\n"
             "   注意：当用户表达某事已做完/已修好/已买好时，必须设置 mutation_hint=\"complete_task\" 且 task_status=\"done\"！\n"
+            "   注意（子任务拆解铁律）：默认严禁自动拆分子任务，不要输出 `subtasks`（或设为空数组 `[]`）。"
+            "**仅当用户原文明确要求将待办拆分/分解为多个子任务或子步骤时**（例如“拆分为多个子任务”“帮我拆成子步骤”），"
+            "才在 `payload` 中输出 `\"subtasks\": [{\"title\": \"具体可执行步骤\"}]`（3 到 6 条，若用户已直接列出具体步骤则按用户列出的步骤输出），"
+            "并从 `title` 中去除“拆分为多个子任务”等指令措辞；若是对上文已有待办要求拆分子任务，请设 `relation=\"update\"` 并将 `\"subtasks\"` 加入 `changed_fields`。\n"
             "   importance 评分标尺（与紧急度相互独立，切勿因为“不急”就压低重要度）：5=线上故障/核心交付/重大风险；"
             "4=长期能力成长（学习新技能/考证）、健康、职业发展、重要关系等对长期目标有实质价值的事（不紧急时应落入 Q2）；"
             "3=常规工作或生活事务；2=琐碎杂事（如“有空整理桌面”）；1=可有可无。\n"
@@ -653,6 +659,20 @@ class OpenAICompatLLMProvider:
                     raw_payload["start_at"] = _normalize_beijing_iso(str(raw_payload.get("start_at")))
                 if raw_payload.get("due_at"):
                     raw_payload["due_at"] = _normalize_beijing_iso(str(raw_payload.get("due_at")))
+                cleaned_title = parse_subtask_split_directive(title).cleaned_text.strip(" ，,。；;")
+                if cleaned_title:
+                    title = cleaned_title
+                quote_str = str(raw.get("quote") or "")
+                note_split = parse_subtask_split_directive(note_text)
+                cand_split = parse_subtask_split_directive(quote_str)
+                if not (cand_split.requested or note_split.requested):
+                    raw_payload.pop("subtasks", None)
+                elif "subtasks" in raw_payload:
+                    norm_subs = list(_normalize_subtasks(raw_payload.get("subtasks")))
+                    if norm_subs:
+                        raw_payload["subtasks"] = norm_subs
+                    else:
+                        raw_payload.pop("subtasks", None)
 
             ckey = str(raw.get("canonical_key") or "").strip() or (
                 f"{mtype}:{slugify_permalink(mtype, title)}"

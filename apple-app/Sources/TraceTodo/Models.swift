@@ -922,9 +922,13 @@ struct AuthSessionResponse: Codable {
 
 struct NoteBriefRef: Codable {
     let noteId: String
+    let noteKind: String?
+    let title: String?
 
     enum CodingKeys: String, CodingKey {
         case noteId = "note_id"
+        case noteKind = "note_kind"
+        case title
     }
 }
 
@@ -1345,5 +1349,143 @@ enum TraceTodoDateParser {
             }
         }
         return nil
+    }
+}
+
+// MARK: - Apple Notes Studio Models
+
+struct AppleNoteFolderModel: Codable, Identifiable, Hashable {
+    let folderId: String
+    let spaceId: String
+    let name: String
+    let icon: String
+    let sortOrder: Int
+    let isDefault: Bool?
+    let noteCount: Int?
+
+    var id: String { folderId }
+
+    enum CodingKeys: String, CodingKey {
+        case folderId = "folder_id"
+        case spaceId = "space_id"
+        case name
+        case icon
+        case sortOrder = "sort_order"
+        case isDefault = "is_default"
+        case noteCount = "note_count"
+    }
+}
+
+struct AppleNoteSmartCountsModel: Codable, Hashable {
+    let all: Int
+    let pinned: Int
+    let locked: Int
+    let trash: Int
+}
+
+struct AppleNoteChecklistStats: Codable, Hashable {
+    let total: Int
+    let done: Int
+}
+
+struct AppleNoteItemModel: Codable, Identifiable, Hashable {
+    let noteId: String
+    let spaceId: String
+    let content: String
+    let title: String?
+    let displayTitle: String?
+    let snippet: String?
+    let folderId: String?
+    let folderName: String?
+    let timeGroup: String?
+    let pinned: Bool?
+    let isLocked: Bool?
+    let redactedLocked: Bool?
+    let trashedAt: String?
+    let tags: [String]?
+    let extractMemory: Bool?
+    let revision: Int
+    let updatedAt: String
+    let media: [MediaAttachmentModel]?
+    let checklistStats: AppleNoteChecklistStats?
+
+    var id: String { noteId }
+
+    enum CodingKeys: String, CodingKey {
+        case noteId = "note_id"
+        case spaceId = "space_id"
+        case content
+        case title
+        case displayTitle = "display_title"
+        case snippet
+        case folderId = "folder_id"
+        case folderName = "folder_name"
+        case timeGroup = "time_group"
+        case pinned
+        case isLocked = "is_locked"
+        case redactedLocked = "redacted_locked"
+        case trashedAt = "trashed_at"
+        case tags
+        case extractMemory = "extract_memory"
+        case revision
+        case updatedAt = "updated_at"
+        case media
+        case checklistStats = "checklist_stats"
+    }
+}
+
+struct AppleNotesWorkspaceResponse: Codable {
+    let spaceId: String
+    let folderId: String
+    let defaultFolderId: String
+    let folders: [AppleNoteFolderModel]
+    let smartCounts: AppleNoteSmartCountsModel
+    let tagsCatalog: [MemoTagCountItem]
+    let hasLockPassword: Bool
+    let unlocked: Bool
+    let notes: [AppleNoteItemModel]
+    let total: Int
+
+    enum CodingKeys: String, CodingKey {
+        case spaceId = "space_id"
+        case folderId = "folder_id"
+        case defaultFolderId = "default_folder_id"
+        case folders
+        case smartCounts = "smart_counts"
+        case tagsCatalog = "tags_catalog"
+        case hasLockPassword = "has_lock_password"
+        case unlocked
+        case notes
+        case total
+    }
+}
+
+struct AppleNoteSaveResponse: Codable {
+    let note: AppleNoteItemModel
+    let jobId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case note
+        case jobId = "job_id"
+    }
+}
+
+struct AppleFolderSaveResponse: Codable {
+    let folder: AppleNoteFolderModel
+}
+
+struct AppleLockResponse: Codable {
+    let verified: Bool?
+    let hasLockPassword: Bool?
+    let unlocked: Bool?
+    let lockToken: String?
+    let note: AppleNoteItemModel?
+
+    enum CodingKeys: String, CodingKey {
+        case verified
+        case hasLockPassword = "has_lock_password"
+        case unlocked
+        case lockToken = "lock_token"
+        case note
     }
 }

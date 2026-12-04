@@ -32,6 +32,10 @@ from trace_memory.domain.proposals import (
 from trace_memory.llm.protocol import ExtractedCandidate, LLMProvider
 from trace_memory.services.change_service import ChangeService
 from trace_memory.services.guard_service import InputGuardService, RateLimitAndQuotaService
+from trace_memory.domain.directives import (
+    parse_apple_note_directive,
+    parse_subtask_split_directive,
+)
 from trace_memory.services.ingest_queue import IngestJobRepository, _is_transient_llm_error
 from trace_memory.storage.repositories import (
     MemoryRepository,
@@ -109,6 +113,7 @@ class IngestService:
         # Set by the container: returns True while the async ingest worker/pipeline is running
         self.worker_running: Callable[[], bool] | None = None
         self.worker_notify: Callable[[], None] | None = None
+        self.apple_folder_resolver: Callable[[str, str], str] | None = None
 
     def _preflight_and_persist_note(
         self,
@@ -143,7 +148,45 @@ class IngestService:
                         job_id=str(cached.get("job_id", "")),
                     )
 
-        # 1b. Zero-cost local InputGuard filter (skip noise filter when explicit image attachments are present!)
+        # 1b. Explicit Apple Notes routing check ("放到备忘录...") vs normal InputGuard filter
+        apple_directive = parse_apple_note_directive(content, has_media=bool(clean_media_ids))
+        if apple_directive is not None:
+            if self.input_guard is not None:
+                guard_res = self.input_guard.inspect_note(content)
+                if not guard_res.allowed and guard_res.category in ("empty", "too_long"):
+                    raise ValidationError(guard_res.reason)
+            resolved_fid = (
+                self.apple_folder_resolver(space_id, apple_directive.folder_hint)
+                if self.apple_folder_resolver is not None
+                else ""
+            )
+            apple_tags = tuple(
+                dict.fromkeys(
+                    m.strip()[:24]
+                    for m in re.findall(r"(?:^|\s)#([\w\u4e00-\u9fff-]{1,24})", apple_directive.content)
+                    if m.strip()
+                )
+            )
+            note = RawNote(
+                note_id=new_id("note"),
+                space_id=space_id,
+                content=apple_directive.content,
+                source_type=source_type,
+                actor_id=actor_id,
+                revision=1,
+                event_time=event_time or utc_now_iso(),
+                note_kind="apple_note",
+                title=apple_directive.title,
+                tags=apple_tags,
+                extract_memory=False,
+                folder_id=resolved_fid,
+            )
+            self.note_repo.save(note)
+            if clean_media_ids and self.media_service is not None:
+                self.media_service.bind_to_note(space_id, note.note_id, clean_media_ids)
+            return note, None
+
+        # Zero-cost local InputGuard filter (skip noise filter when explicit image attachments are present!)
         if self.input_guard is not None and not clean_media_ids:
             guard_res = self.input_guard.inspect_note(content)
             if not guard_res.allowed:
@@ -236,6 +279,14 @@ class IngestService:
         if short_circuit is not None or note is None:
             assert short_circuit is not None
             return short_circuit
+
+        if note.note_kind == "apple_note" and not media_ids:
+            return self._finalize_routed_apple_note(
+                space_id=space_id,
+                note=note,
+                idempotency_key=idempotency_key,
+                t0=t0,
+            )
 
         # Reserve note quota slot immediately so async bursts cannot bypass daily note limits
         if self.quota_service is not None:
@@ -433,17 +484,61 @@ class IngestService:
             return base_art
 
         labels = {w["label"] for w in window}
+        note_split = parse_subtask_split_directive(note.content)
+        upsert_task_count = sum(
+            1 for c in batch.candidates if c.memory_type == "task" and c.mutation_hint == "upsert"
+        )
         cands = []
+        extra_llm_calls = 0
+        extra_tokens = 0
         for c in batch.candidates:
             if c.refers_to_label and c.refers_to_label not in labels:
                 c = replace(c, refers_to_label="")
+            if c.memory_type == "task" and c.mutation_hint == "upsert":
+                c_payload = dict(c.payload)
+                cleaned_t = parse_subtask_split_directive(c.title).cleaned_text.strip(" ，,。；;")
+                eff_title = cleaned_t or c.title
+                c_quote_split = parse_subtask_split_directive(c.quote)
+                should_split = c_quote_split.requested or (note_split.requested and upsert_task_count == 1)
+                eff_changed = c.changed_fields
+                if not should_split:
+                    c_payload.pop("subtasks", None)
+                elif not c_payload.get("subtasks"):
+                    explicit_steps = c_quote_split.explicit_steps or (
+                        note_split.explicit_steps if upsert_task_count == 1 else ()
+                    )
+                    if explicit_steps:
+                        c_payload["subtasks"] = [
+                            {"id": new_id("sub"), "title": st, "done": False}
+                            for st in explicit_steps[:50]
+                        ]
+                    else:
+                        from trace_memory.llm.mock_provider import DeterministicLLMProvider
+
+                        ctx_mems = [
+                            m for m in existing_active if m.memory_type in ("preference", "semantic")
+                        ][:6]
+                        provider = self.llm if hasattr(self.llm, "decompose_task") else DeterministicLLMProvider()
+                        try:
+                            decomp = provider.decompose_task(eff_title, c.summary, ctx_mems)
+                        except Exception:
+                            decomp = DeterministicLLMProvider().decompose_task(eff_title, c.summary, ctx_mems)
+                        extra_llm_calls += int(getattr(decomp, "llm_calls", 0) or 0)
+                        extra_tokens += int(getattr(decomp, "tokens_used", 0) or 0)
+                        c_payload["subtasks"] = [
+                            {"id": new_id("sub"), "title": s.title, "done": False}
+                            for s in decomp.subtasks
+                        ]
+                    if eff_changed and "subtasks" not in eff_changed:
+                        eff_changed = (*eff_changed, "subtasks")
+                c = replace(c, title=eff_title, payload=c_payload, changed_fields=eff_changed)
             cands.append(c.to_dict())
         base_art.update(
             {
                 "kind": "ok",
                 "candidates": cands,
-                "llm_calls": batch.llm_calls,
-                "tokens_used": batch.tokens_used,
+                "llm_calls": batch.llm_calls + extra_llm_calls,
+                "tokens_used": batch.tokens_used + extra_tokens,
                 "stage1_ms": (time.perf_counter() - t0) * 1000.0,
             }
         )
@@ -475,6 +570,9 @@ class IngestService:
             mood=fresh.mood,
             journal_date=fresh.journal_date,
             extract_memory=fresh.extract_memory,
+            folder_id=fresh.folder_id,
+            is_locked=fresh.is_locked,
+            trashed_at=fresh.trashed_at,
         )
 
     def stale_reference_in(self, space_id: str, art: dict[str, Any]) -> bool:
@@ -721,8 +819,8 @@ class IngestService:
         memories_for_vec: list[MemoryItem] = []
         aborted_mid_commit = False
         for cand in candidates:
-            # Silent extraction for memos/journals distills ONLY long-term preferences/facts/experiences, never transient tasks
-            if fresh_note.note_kind in ("memo", "journal") and cand.memory_type == "task":
+            # Silent extraction for memos/journals/apple_notes distills ONLY long-term preferences/facts/experiences, never transient tasks
+            if fresh_note.note_kind in ("memo", "journal", "apple_note") and cand.memory_type == "task":
                 continue
             # Final per-candidate check against mid-commit forget
             still_alive = self.note_repo.get(space_id, note_id, include_forgotten=True)
@@ -900,6 +998,48 @@ class IngestService:
                 t0=t0,
             )
 
+    def _finalize_routed_apple_note(
+        self,
+        *,
+        space_id: str,
+        note: RawNote,
+        idempotency_key: str = "",
+        t0: float | None = None,
+    ) -> IngestResult:
+        start = t0 if t0 is not None else time.perf_counter()
+        embed_calls = 0
+        vector_error = ""
+        try:
+            self.vector_lifecycle.sync_note(note)
+            embed_calls += 1
+        except Exception as exc:
+            vector_error = f"Note embedding degraded: {exc}"
+        if self.quota_service is not None:
+            self.quota_service.record_usage(f"space:{space_id}", notes=1, embed_calls=embed_calls)
+        if self.sync_tracker is not None:
+            self.sync_tracker.bump(space_id, reason="apple_note_routed")
+        trace_id = self.trace_repo.record_trace(
+            space_id=space_id,
+            operation="ingest_routed_apple_note",
+            input_summary=(note.title or note.content)[:80],
+            details={"note_id": note.note_id, "folder_id": note.folder_id, "vector_error": vector_error},
+            llm_calls=0,
+            tokens_used=0,
+            duration_ms=(time.perf_counter() - start) * 1000.0,
+        )
+        out = IngestResult(
+            note=note,
+            extraction_status="routed_apple_note",
+            changes=(),
+            error_message=vector_error,
+            trace_id=trace_id,
+        )
+        if idempotency_key:
+            self.trace_repo.save_idempotent_result(
+                space_id, f"ingest:{idempotency_key}", note.note_id, out.to_dict()
+            )
+        return out
+
     def record_note(
         self,
         space_id: str,
@@ -924,6 +1064,13 @@ class IngestService:
         if short_circuit is not None or note is None:
             assert short_circuit is not None
             return short_circuit
+        if note.note_kind == "apple_note" and not media_ids:
+            return self._finalize_routed_apple_note(
+                space_id=space_id,
+                note=note,
+                idempotency_key=idempotency_key,
+                t0=t0,
+            )
         return self.process_persisted_note(
             space_id=space_id,
             note_id=note.note_id,
@@ -1428,6 +1575,9 @@ class IngestService:
             mood=old_note.mood,
             journal_date=old_note.journal_date,
             extract_memory=old_note.extract_memory,
+            folder_id=old_note.folder_id,
+            is_locked=old_note.is_locked,
+            trashed_at=old_note.trashed_at,
         )
         self.note_repo.save(updated_note)
         self.vector_lifecycle.sync_note(updated_note)
@@ -1784,6 +1934,9 @@ class IngestService:
                 mood=note.mood,
                 journal_date=note.journal_date,
                 extract_memory=note.extract_memory,
+                folder_id=note.folder_id,
+                is_locked=note.is_locked,
+                trashed_at=note.trashed_at,
             )
             self.note_repo.save(updated_note)
             if self.job_repo is not None:

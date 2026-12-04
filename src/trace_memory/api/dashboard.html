@@ -2793,6 +2793,197 @@
       line-height: 1.5;
     }
     .md-rendered pre code { background: transparent; padding: 0; }
+    .md-rendered table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+    .md-rendered th, .md-rendered td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+    .md-rendered th { background: var(--surface-alt); font-weight: 700; color: var(--heading); }
+    .md-rendered del { color: var(--muted); text-decoration: line-through; }
+    .md-rendered u { text-decoration: underline; text-underline-offset: 3px; }
+
+    /* ---------------- Apple Notes 3-Pane Studio ---------------- */
+    .an-shell {
+      display: grid;
+      grid-template-columns: 224px 280px minmax(0, 1fr);
+      min-height: 600px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    @media (max-width: 1100px) {
+      .an-shell { grid-template-columns: 200px 240px minmax(0, 1fr); }
+    }
+    @media (max-width: 860px) {
+      .an-shell { grid-template-columns: minmax(0, 1fr); min-height: auto; }
+      .an-sidebar, .an-list-pane { border-right: none !important; border-bottom: 1px solid var(--border); max-height: 290px; }
+    }
+    .an-sidebar {
+      background: var(--surface-alt);
+      border-right: 1px solid var(--border);
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .an-sec-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 2px 8px;
+      letter-spacing: 0.03em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .an-folder-list {
+      display: grid;
+      gap: 3px;
+    }
+    .an-folder-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text);
+      border: 1px solid transparent;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .an-folder-row:hover { background: color-mix(in srgb, #f59e0b 10%, transparent); }
+    .an-folder-row.active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.10));
+      border-color: rgba(245, 158, 11, 0.42);
+      color: var(--heading);
+      font-weight: 700;
+    }
+    .an-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .an-folder-cnt { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .an-folder-ops { display: none; gap: 2px; }
+    .an-folder-row:hover .an-folder-ops { display: inline-flex; }
+    .an-mini-icon-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 1px 4px;
+      border-radius: 5px;
+      font-size: 11px;
+    }
+    .an-mini-icon-btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--heading); }
+    .an-list-pane {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      min-width: 0;
+    }
+    .an-list-head {
+      padding: 10px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+    }
+    .an-list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: grid;
+      gap: 6px;
+      align-content: start;
+    }
+    .an-list-scroll.is-gallery {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .an-group-hdr {
+      grid-column: 1 / -1;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 6px 6px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .an-note-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      cursor: pointer;
+      background: var(--surface);
+      display: grid;
+      gap: 4px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .an-note-row:hover { border-color: rgba(245, 158, 11, 0.55); }
+    .an-note-row.active {
+      background: color-mix(in srgb, #f59e0b 14%, var(--surface));
+      border-color: #d97706;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
+    }
+    .an-note-title { font-size: 13.5px; font-weight: 750; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .an-note-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); min-width: 0; }
+    .an-note-snip { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .an-editor-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--surface);
+    }
+    .an-editor-topbar {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--surface-alt);
+    }
+    .an-editor-body {
+      flex: 1;
+      padding: 14px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .an-title-input {
+      border: none !important;
+      background: transparent !important;
+      font-size: 20px !important;
+      font-weight: 800 !important;
+      color: var(--heading) !important;
+      padding: 2px 0 !important;
+      box-shadow: none !important;
+      outline: none;
+      width: 100%;
+    }
+    .an-amber-btn {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .an-amber-btn:hover { filter: brightness(1.06); }
+    .an-lock-gate {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 40px 20px;
+      text-align: center;
+    }
 
     /* Live WYSIWYG Markdown Editor for Memos & Journals */
     .tm-live-md-wrap {
@@ -3948,27 +4139,28 @@
         </div>
       </section>
 
-      <!-- TAB 4: NOTES / MEMO & JOURNAL HUB (Reusing RawNote Kernel) -->
+      <!-- TAB 4: NOTES / STICKY NOTES, APPLE NOTES & JOURNAL HUB (Reusing RawNote Kernel) -->
       <section id="panel-notes" class="panel">
         <div class="summary-header" style="flex-wrap:wrap;gap:10px;">
           <div>
-            <div class="summary-title">NOTES · 备忘录与每日日记</div>
-            <div style="font-size:12px;color:var(--muted);">随手记录图文备忘、每日心情日记，一键生成 AI 今日小结</div>
+            <div class="summary-title">NOTES · 便签、备忘录与每日日记</div>
+            <div style="font-size:12px;color:var(--muted);">随手贴图文便签、苹果风格多文件夹备忘录、每日心情日记与 AI 今日小结</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="seg-pill-bar" id="notesHubSegBar">
-              <button type="button" class="seg-pill-btn active" id="notesSubMemoBtn" onclick="switchNotesHubMode('memo')">📌 备忘录</button>
+              <button type="button" class="seg-pill-btn active" id="notesSubMemoBtn" onclick="switchNotesHubMode('memo')">📌 便签</button>
+              <button type="button" class="seg-pill-btn" id="notesSubAppleNoteBtn" data-module-toggle="apple_notes" onclick="switchNotesHubMode('apple_note')">📒 备忘录</button>
               <button type="button" class="seg-pill-btn" id="notesSubJournalBtn" data-module-toggle="journal" onclick="switchNotesHubMode('journal')">📖 每日日记</button>
             </div>
           </div>
         </div>
 
-        <!-- SUBVIEW A: PINNED MASONRY / LIST MEMOS -->
+        <!-- SUBVIEW A: PINNED MASONRY / LIST STICKY NOTES (便签) -->
         <div id="memoStudioSection">
           <div class="card-box" id="notesComposeBox" style="margin-bottom:14px;display:grid;gap:10px;" ondragover="onNotesDragOver(event)" ondragleave="onNotesDragLeave(event)" ondrop="onNotesDrop(event)">
             <input type="hidden" id="memoEditingNoteId" value="" />
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <input id="memoTitleInput" placeholder="备忘标题（可选，如：阅读清单 / 报销凭证 / 架构灵感）..." style="flex:1;min-width:200px;font-weight:700;" />
+              <input id="memoTitleInput" placeholder="便签标题（可选，如：阅读清单 / 报销凭证 / 架构灵感）..." style="flex:1;min-width:200px;font-weight:700;" />
               <input id="memoTagsInput" placeholder="#标签（空格分隔，如：灵感 读书）" style="width:220px;" />
               <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
                 <input type="checkbox" id="memoPinnedCheck" /> 📌 置顶
@@ -3981,14 +4173,14 @@
             <div id="notesMediaDraftGrid" class="media-thumb-grid" style="display:none;"></div>
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
               <div class="btn-group" style="flex:1;min-width:210px;">
-                <input id="notesSearchInput" style="flex:1;max-width:300px;" placeholder="检索备忘录标题、正文或图中 OCR..." onkeydown="if(event.key==='Enter') loadNotesPanel()" />
+                <input id="notesSearchInput" style="flex:1;max-width:300px;" placeholder="检索便签标题、正文或图中 OCR..." onkeydown="if(event.key==='Enter') loadNotesPanel()" />
                 <button type="button" onclick="loadNotesPanel()">🔍 搜索</button>
               </div>
               <div class="btn-group">
                 <button type="button" id="memoCancelEditBtn" style="display:none;" onclick="resetMemoCompose()">取消编辑</button>
                 <button type="button" id="notesImageBtn" class="voice-mic-btn" title="拖拽/粘贴/选择拍照附图（自动压缩至 150~300KB）" onclick="triggerImagePicker('notes')">📷 附图</button>
                 <button type="button" id="notesVoiceBtn" class="voice-mic-btn" title="点按开启/结束实时语音听写" onclick="onVoiceBtnClick(event, 'notesEditorInput', false)">🎤 语音</button>
-                <button type="button" class="duodo-btn" id="memoSaveBtn" onclick="submitNoteFromNotesTab(this)">✍️ 保存备忘</button>
+                <button type="button" class="duodo-btn" id="memoSaveBtn" onclick="submitNoteFromNotesTab(this)">✍️ 保存便签</button>
               </div>
             </div>
           </div>
@@ -4005,7 +4197,115 @@
           <div id="memoLoadMoreBar" class="list-load-more-bar" hidden></div>
         </div>
 
-        <!-- SUBVIEW B: ONE-PAGE-PER-DAY MOOD JOURNAL + AI DAILY SUMMARY -->
+        <!-- SUBVIEW B: APPLE NOTES STUDIO (📒 备忘录) -->
+        <div id="appleNotesStudioSection" style="display:none;">
+          <div class="an-shell">
+            <!-- Pane 1: Folders & Tags Sidebar -->
+            <aside class="an-sidebar">
+              <div class="an-sec-label">
+                <span>智能分类</span>
+              </div>
+              <div class="an-folder-list" id="appleSmartFolderList"></div>
+
+              <div class="an-sec-label" style="margin-top:6px;">
+                <span>我的文件夹</span>
+                <button type="button" class="an-mini-icon-btn" title="新建文件夹" onclick="openAppleFolderModal()">＋ 新建</button>
+              </div>
+              <div class="an-folder-list" id="appleCustomFolderList"></div>
+
+              <div class="an-sec-label" style="margin-top:6px;">
+                <span># 标签筛选</span>
+              </div>
+              <div id="appleTagsCloud" style="display:flex;gap:5px;flex-wrap:wrap;padding:0 4px;"></div>
+            </aside>
+
+            <!-- Pane 2: Time-Grouped Note List / Gallery -->
+            <div class="an-list-pane">
+              <div class="an-list-head">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <strong id="appleCurrentFolderHeading" style="font-size:14px;color:var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📁 全部备忘录</strong>
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <button type="button" id="appleLayoutBtn" style="font-size:11.5px;padding:4px 7px;" title="切换列表/画廊视图" onclick="toggleAppleNoteLayout()">⊞</button>
+                    <button type="button" class="an-amber-btn" style="padding:5px 10px;font-size:12px;" onclick="createBlankAppleNote()">＋ 新建</button>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <input id="appleNoteSearchInput" type="search" placeholder="搜索备忘录标题、正文或 OCR…" style="flex:1;min-width:0;font-size:12.5px;" oninput="if(!this.value.trim()) loadAppleNotesView()" onkeydown="if(event.key==='Enter') loadAppleNotesView()" />
+                  <button type="button" style="font-size:12px;padding:5px 9px;" onclick="loadAppleNotesView()">🔍</button>
+                </div>
+              </div>
+              <div id="appleNotesListPane" class="an-list-scroll"></div>
+            </div>
+
+            <!-- Pane 3: Apple Notes Rich Editor -->
+            <div class="an-editor-pane" id="appleNoteEditorPane" ondragover="event.preventDefault()" ondrop="onInlineCardDrop(event, 'appleNote')">
+              <div class="an-editor-topbar">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <select id="appleNoteFolderSelect" onchange="moveCurrentAppleNote(this.value)" title="所属文件夹" style="font-size:12px;padding:4px 8px;max-width:150px;"></select>
+                  <button type="button" id="appleNotePinBtn" style="font-size:12px;padding:4px 9px;" onclick="toggleCurrentAppleNotePin()">📌 置顶</button>
+                  <button type="button" id="appleNoteLockBtn" style="font-size:12px;padding:4px 9px;" onclick="handleAppleLockBtnClick()">🔒 锁定</button>
+                  <button type="button" id="appleNoteRelockBtn" style="display:none;font-size:12px;padding:4px 9px;" onclick="lockAppleNotesSession()" title="重新锁定已解锁的加密备忘录">🔐 立即上锁</button>
+                  <label style="font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="开启后静默提炼长期偏好/事实，不产生噪音待办">
+                    <input type="checkbox" id="appleNoteExtractCheck" onchange="scheduleAppleNoteAutoSave()" /> 🧠 记忆
+                  </label>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span id="appleNoteSaveStatus" style="font-size:11.5px;color:var(--muted);">已就绪</span>
+                  <button type="button" id="appleNoteTrashBtn" style="font-size:12px;padding:4px 9px;color:#b91c1c;" onclick="trashCurrentAppleNote()">🗑️ 删除</button>
+                  <button type="button" id="appleNoteSaveBtn" class="an-amber-btn" onclick="saveCurrentAppleNote(this)">💾 保存</button>
+                </div>
+              </div>
+
+              <div id="appleNoteLockedGate" class="an-lock-gate" style="display:none;">
+                <div style="font-size:38px;">🔒</div>
+                <strong style="font-size:16px;color:var(--heading);">此备忘录已锁定</strong>
+                <div style="font-size:12.5px;color:var(--muted);">输入备忘录锁定密码即可查看与编辑加密内容</div>
+                <div style="display:flex;gap:8px;max-width:300px;width:100%;">
+                  <input id="appleGatePasswordInput" type="password" placeholder="输入锁定密码..." style="flex:1;" onkeydown="if(event.key==='Enter') unlockAppleNoteFromGate()" />
+                  <button type="button" class="an-amber-btn" onclick="unlockAppleNoteFromGate()">解锁查看</button>
+                </div>
+              </div>
+
+              <div id="appleNoteTrashBar" style="display:none;padding:10px 16px;background:rgba(220,38,38,0.08);border-bottom:1px solid var(--border);justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;color:var(--heading);">🗑️ 该备忘录位于「最近删除」中，恢复后可继续编辑</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="primary" style="font-size:12px;padding:5px 10px;" onclick="restoreCurrentAppleNote()">↩ 恢复到备忘录</button>
+                  <button type="button" style="font-size:12px;padding:5px 10px;color:#b91c1c;" onclick="deleteCurrentAppleNotePermanent()">🗑️ 永久删除</button>
+                </div>
+              </div>
+
+              <div id="appleNoteEditorBody" class="an-editor-body">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <input id="appleNoteTitleInput" class="an-title-input" placeholder="备忘录标题（首行自动同步）..." oninput="markAppleNoteDirty()" style="flex:1;min-width:180px;" />
+                  <input id="appleNoteTagsInput" placeholder="#标签（空格分隔）" oninput="markAppleNoteDirty()" style="width:170px;font-size:12px;" />
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:5px 8px;border-radius:9px;background:var(--surface-alt);border:1px solid var(--border);">
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('h1')" title="大标题">H1</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('h2')" title="小标题">H2</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('h3')" title="副标题">H3</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('bold')" title="加粗"><strong>B</strong></button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('italic')" title="斜体"><em>I</em></button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('underline')" title="下划线"><u>U</u></button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('strike')" title="删除线"><s>S</s></button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('task')" title="核对清单">☑ 清单</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('ul')" title="项目符号">• 列表</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('ol')" title="编号列表">1. 编号</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('table')" title="插入表格">⊞ 表格</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('quote')" title="引用">❝</button>
+                  <button type="button" class="tm-md-tool-btn" onclick="applyAppleNoteEditorCmd('code')" title="代码">&lt;/&gt;</button>
+                  <span style="flex:1;"></span>
+                  <button type="button" class="voice-mic-btn" style="font-size:11.5px;padding:3px 8px;" onclick="triggerImagePicker('appleNote')" title="附加/粘贴图片">📷 附图</button>
+                  <button type="button" class="voice-mic-btn" style="font-size:11.5px;padding:3px 8px;" onclick="onVoiceBtnClick(event, 'appleNoteEditorInput', false)" title="语音听写">🎤 语音</button>
+                </div>
+                <textarea id="appleNoteEditorInput" rows="12" placeholder="开始记录备忘录… 支持大标题、核对清单 (- [ ])、表格、#标签、语音与粘贴截图" onpaste="handleImagePaste(event, 'appleNote')" oninput="markAppleNoteDirty()"></textarea>
+                <div id="appleNoteMediaDraftGrid" class="media-thumb-grid" style="display:none;"></div>
+                <div id="appleNoteTimestampRow" style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBVIEW C: ONE-PAGE-PER-DAY MOOD JOURNAL + AI DAILY SUMMARY -->
         <div id="journalStudioSection" style="display:none;">
           <div class="card-box" id="journalComposeBox" style="margin-bottom:16px;display:grid;gap:12px;" ondragover="event.preventDefault()" ondrop="onJournalDrop(event)">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -4081,7 +4381,7 @@
       <div class="summary-header" style="flex-wrap:wrap;gap:10px;margin-bottom:14px;">
         <div class="seg-pill-bar">
           <button type="button" class="seg-pill-btn" data-tab="graph" onclick="switchTab('graph')">🌌 记忆星系</button>
-          <button type="button" class="seg-pill-btn active" data-tab="memories" onclick="switchTab('memories')">🗂️ 记忆库</button>
+          <button type="button" class="seg-pill-btn active" data-tab="memories" onclick="switchTab('memories')">🗂️ 认知画像</button>
           <button type="button" class="seg-pill-btn" data-tab="ask" onclick="switchTab('ask')">💬 证据问答</button>
         </div>
         <div class="btn-group">
@@ -4117,7 +4417,7 @@
       <div class="summary-header" style="flex-wrap:wrap;gap:10px;margin-bottom:14px;">
         <div class="seg-pill-bar">
           <button type="button" class="seg-pill-btn active" data-tab="graph" onclick="switchTab('graph')">🌌 记忆星系</button>
-          <button type="button" class="seg-pill-btn" data-tab="memories" onclick="switchTab('memories')">🗂️ 记忆库</button>
+          <button type="button" class="seg-pill-btn" data-tab="memories" onclick="switchTab('memories')">🗂️ 认知画像</button>
           <button type="button" class="seg-pill-btn" data-tab="ask" onclick="switchTab('ask')">💬 证据问答</button>
         </div>
         <div class="btn-group">
@@ -4232,7 +4532,7 @@
       <div class="summary-header" style="flex-wrap:wrap;gap:10px;margin-bottom:14px;">
         <div class="seg-pill-bar">
           <button type="button" class="seg-pill-btn" data-tab="graph" onclick="switchTab('graph')">🌌 记忆星系</button>
-          <button type="button" class="seg-pill-btn" data-tab="memories" onclick="switchTab('memories')">🗂️ 记忆库</button>
+          <button type="button" class="seg-pill-btn" data-tab="memories" onclick="switchTab('memories')">🗂️ 认知画像</button>
           <button type="button" class="seg-pill-btn active" data-tab="ask" onclick="switchTab('ask')">💬 证据问答</button>
         </div>
         <div class="btn-group">
@@ -4986,6 +5286,37 @@
       <button type="button" class="primary" style="width:100%;padding:11px 14px;font-size:14px;font-weight:700;" onclick="pickMobileImageSource('camera')">📷 打开相机拍摄</button>
       <button type="button" style="width:100%;padding:11px 14px;font-size:14px;font-weight:600;" onclick="pickMobileImageSource('gallery')">🖼️ 从手机相册选择</button>
       <button type="button" style="width:100%;padding:9px 14px;font-size:13px;color:var(--muted);" onclick="closeMobileImageSourceModal()">取消</button>
+    </div>
+  </div>
+
+  <!-- Apple Notes Folder & Lock Modals -->
+  <div class="modal-backdrop" id="appleFolderModal" style="z-index: 235;" onclick="if(event.target===this) closeAppleFolderModal()">
+    <div class="modal confirm-dialog-box" role="dialog" aria-modal="true">
+      <strong id="appleFolderModalTitle" style="font-size:15.5px;color:var(--heading);">📁 新建文件夹</strong>
+      <input type="hidden" id="appleFolderEditId" value="" />
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="appleFolderIconInput" value="📁" style="width:56px;text-align:center;" maxlength="6" placeholder="图标" />
+        <input id="appleFolderNameInput" placeholder="输入文件夹名称（如：课程笔记）..." style="flex:1;" onkeydown="if(event.key==='Enter') submitAppleFolderModal()" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" onclick="closeAppleFolderModal()">取消</button>
+        <button type="button" class="an-amber-btn" onclick="submitAppleFolderModal()">保存文件夹</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="appleLockModal" style="z-index: 236;" onclick="if(event.target===this) closeAppleLockModal()">
+    <div class="modal confirm-dialog-box" role="dialog" aria-modal="true">
+      <strong id="appleLockModalTitle" style="font-size:15.5px;color:var(--heading);">🔒 设置备忘录锁定密码</strong>
+      <div id="appleLockModalDesc" style="font-size:12.5px;color:var(--muted);line-height:1.5;"></div>
+      <div id="appleLockOldWrap" style="display:none;">
+        <input id="appleLockOldInput" type="password" placeholder="原锁定密码" style="width:100%;" />
+      </div>
+      <input id="appleLockPwInput" type="password" placeholder="输入 4~64 位锁定密码..." style="width:100%;" onkeydown="if(event.key==='Enter') submitAppleLockModal()" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" onclick="closeAppleLockModal()">取消</button>
+        <button type="button" class="an-amber-btn" onclick="submitAppleLockModal()">确认</button>
+      </div>
     </div>
   </div>
 
@@ -7196,11 +7527,11 @@
         if (j.status === 'completed') {
           _watchedIngestNoteIds.delete(j.note_id);
           if (j.changes_count === 0) {
-            showToast('🤔 AI 未从这条记录中识别出待办或记忆，原话已保存在「随记」中；可改写得更具体（如加上要做什么、何时完成）后重试');
+            showToast('🤔 AI 未从这条记录中识别出待办或记忆，原话已保存在「随记 · 便签」中；可改写得更具体（如加上要做什么、何时完成）后重试');
           }
         } else if (j.status === 'failed' || j.status === 'cancelled') {
           _watchedIngestNoteIds.delete(j.note_id);
-          showToast(`⚠️ AI 整理失败：${j.error_message || j.status}（原话已保存在「随记」中）`, 'error');
+          showToast(`⚠️ AI 整理失败：${j.error_message || j.status}（原话已保存在「随记 · 便签」中）`, 'error');
         }
       }
     }
@@ -7262,9 +7593,22 @@
           syncAuthStatus().catch(() => {});
           return;
         }
+        if (res.extraction_status === 'routed_apple_note') {
+          removeOptimisticIngestCard(tempOptId);
+          updateIngestPendingPill(0);
+          showToast(`📒 已按指令存入「备忘录」：${res.note?.title || '新建备忘录'}`);
+          if (document.getElementById('panel-notes')?.classList.contains('active') && _notesHubMode === 'apple_note') {
+            loadAppleNotesView();
+          }
+          return;
+        }
         if (res.extraction_status === 'queued') {
           bindOptimisticIngestCard(tempOptId, res.note?.note_id, res.job_id);
-          if (res.note?.note_id) _watchedIngestNoteIds.add(res.note.note_id);
+          const isAppleNoteQueued = res.note?.note_kind === 'apple_note';
+          if (res.note?.note_id && !isAppleNoteQueued) _watchedIngestNoteIds.add(res.note.note_id);
+          if (isAppleNoteQueued) {
+            showToast(`📒 已存入「备忘录」，正在识别图片 OCR…`);
+          }
           _hadPendingIngest = true;
           updateIngestPendingPill(1);
           ensureSyncEventStream();
@@ -10577,7 +10921,7 @@ void main() {
         box.innerHTML = `
           <div class="ask-float-empty">
             <div style="font-size:28px;">🧠</div>
-            <div style="font-weight:700;font-size:14px;color:var(--heading);">随时向你的记忆库提问</div>
+            <div style="font-weight:700;font-size:14px;color:var(--heading);">随时向你的认知画像提问</div>
             <div style="font-size:12px;color:var(--muted);line-height:1.5;">无需离开当前工作流，自动检索你的待办、偏好、随记与图片证据并附带溯源引用</div>
             <div class="ask-starter-list">
               ${ASK_STARTER_PROMPTS.map(p => `<button type="button" class="ask-starter-chip" data-prompt="${esc(p)}" onclick="useAskStarter(this.dataset.prompt)">💡 ${esc(p)}</button>`).join('')}
@@ -11696,7 +12040,8 @@ void main() {
     const MODULE_TOGGLE_DEFS = [
       { key: 'calendar', icon: '📅', title: '日历视图', desc: '周/月排期投影，关闭后从左侧/底部 5 栏导航隐身' },
       { key: 'focus', icon: '🍅', title: '番茄专注中心', desc: '番茄倒计时 / 正计时与专注时间轴，关闭后从主导航隐身' },
-      { key: 'notes', icon: '📝', title: '随记（备忘 & 日记）', desc: '轻量图文随手记入口，关闭后从主导航隐身' },
+      { key: 'notes', icon: '📝', title: '随记（便签 / 备忘录 / 日记）', desc: '轻量图文随手记入口，关闭后从主导航隐身' },
+      { key: 'apple_notes', icon: '📒', title: '备忘录子模块', desc: '随记页内苹果风格多文件夹备忘录开关' },
       { key: 'journal', icon: '📖', title: '每日心情日记子模块', desc: '随记页内一日一页心情小结开关' },
       { key: 'countdown', icon: '⏳', title: '倒数纪念日胶囊', desc: '待办页顶部临期倒数日胶囊提醒条' },
       { key: 'supervision', icon: '👥', title: '好友监工看板', desc: '多人协作与督促互动，关闭后从顶栏与右侧待办流隐身' },
@@ -11707,11 +12052,11 @@ void main() {
       enabled_modules: (() => {
         try {
           return {
-            calendar: true, focus: true, notes: true, journal: true, countdown: true, supervision: true,
+            calendar: true, focus: true, notes: true, apple_notes: true, journal: true, countdown: true, supervision: true,
             ...(JSON.parse(localStorage.getItem('tm_enabled_modules') || '{}') || {})
           };
         } catch (e) {
-          return { calendar: true, focus: true, notes: true, journal: true, countdown: true, supervision: true };
+          return { calendar: true, focus: true, notes: true, apple_notes: true, journal: true, countdown: true, supervision: true };
         }
       })(),
       pomodoro_minutes: Number(localStorage.getItem('tm_pomodoro_minutes') || 25) || 25,
@@ -13827,21 +14172,33 @@ void main() {
       grid.innerHTML = html;
     }
 
-    // ---------------- Phase 4: Pinned Masonry Memos & One-Page-Per-Day Mood Journal ----------------
-    let _notesHubMode = 'memo'; // 'memo' | 'journal'
+    // ---------------- Phase 4: Pinned Masonry Sticky Notes (便签), Apple Notes (备忘录) & Mood Journal ----------------
+    let _notesHubMode = 'memo'; // 'memo' | 'apple_note' | 'journal'
     let _memoLayout = 'masonry'; // 'masonry' | 'list'
     let _memoSelectedTag = '';
     let _memoPinnedOnly = false;
     let _cachedMemosById = {};
     let _cachedJournalsById = {};
     let _detailModalState = null;
-    const _existingEditMedia = { notes: [], journal: [], memoInline: [], journalInline: [], memoDetail: [], journalDetail: [] };
+    const _existingEditMedia = { notes: [], journal: [], memoInline: [], journalInline: [], memoDetail: [], journalDetail: [], appleNote: [] };
     let _inlineEditMemoId = '';
     let _inlineEditJournalId = '';
     let _inlineEditJournalMood = 'calm';
     let _journalDate = fmtLocalYMD(new Date());
     let _journalMood = 'calm';
     let _journalOverviewCache = null;
+
+    // Apple Notes 3-Pane Studio State
+    let _appleFolderId = 'all';
+    let _appleSelectedTag = '';
+    let _appleNoteLayout = 'list'; // 'list' | 'gallery'
+    let _appleSelectedNoteId = '';
+    let _appleWorkspace = null;
+    let _appleNotesById = {};
+    let _appleLockToken = '';
+    let _appleNoteDirty = false;
+    let _appleAutoSaveTimer = null;
+    let _appleLockModalMode = 'set'; // 'set' | 'verify_and_lock'
 
     const _DEFAULT_MOOD_CATALOG = [
       { id: 'joy', icon: '😊', label: '愉悦', color: '#f59e0b', group: 'positive' },
@@ -13871,11 +14228,14 @@ void main() {
       };
       const fmtInline = s => esc(s)
         .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+        .replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
         .replace(/(^|\s)#([\w\u4e00-\u9fff-]{1,24})/g, '$1<span class="tag" style="padding:1px 6px;font-size:11px;">#$2</span>');
 
-      for (const rawLine of lines) {
+      for (let li = 0; li < lines.length; li++) {
+        const rawLine = lines[li];
         const line = rawLine.trimEnd();
         if (line.trim().startsWith('```')) {
           closeLists();
@@ -13891,6 +14251,26 @@ void main() {
         }
         if (inCode) {
           codeBuf.push(rawLine);
+          continue;
+        }
+        // Markdown Table block: | h1 | h2 | followed by | --- | --- |
+        if (
+          line.trim().startsWith('|') &&
+          li + 1 < lines.length &&
+          /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*$/.test(lines[li + 1].trim())
+        ) {
+          closeLists();
+          const parseRow = r => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+          const headers = parseRow(line);
+          li += 1;
+          let tbl = '<table><thead><tr>' + headers.map(h => `<th>${fmtInline(h)}</th>`).join('') + '</tr></thead><tbody>';
+          while (li + 1 < lines.length && lines[li + 1].trim().startsWith('|')) {
+            li += 1;
+            const cells = parseRow(lines[li]);
+            tbl += '<tr>' + headers.map((_, idx) => `<td>${fmtInline(cells[idx] || '')}</td>`).join('') + '</tr>';
+          }
+          tbl += '</tbody></table>';
+          out.push(tbl);
           continue;
         }
         if (!line.trim()) {
@@ -14565,14 +14945,19 @@ void main() {
     function switchNotesHubMode(mode) {
       if (mode === 'journal' && appPreferences.enabled_modules?.journal !== false) {
         _notesHubMode = 'journal';
+      } else if (mode === 'apple_note' && appPreferences.enabled_modules?.apple_notes !== false) {
+        _notesHubMode = 'apple_note';
       } else {
         _notesHubMode = 'memo';
       }
       document.getElementById('notesSubMemoBtn')?.classList.toggle('active', _notesHubMode === 'memo');
+      document.getElementById('notesSubAppleNoteBtn')?.classList.toggle('active', _notesHubMode === 'apple_note');
       document.getElementById('notesSubJournalBtn')?.classList.toggle('active', _notesHubMode === 'journal');
       const memoSec = document.getElementById('memoStudioSection');
+      const appleSec = document.getElementById('appleNotesStudioSection');
       const jrnSec = document.getElementById('journalStudioSection');
       if (memoSec) memoSec.style.display = _notesHubMode === 'memo' ? '' : 'none';
+      if (appleSec) appleSec.style.display = _notesHubMode === 'apple_note' ? '' : 'none';
       if (jrnSec) jrnSec.style.display = _notesHubMode === 'journal' ? '' : 'none';
       loadNotesPanel();
     }
@@ -14601,8 +14986,10 @@ void main() {
       ensureStaticLiveMarkdownEditors();
       if (_notesHubMode === 'journal' && appPreferences.enabled_modules?.journal !== false) {
         await loadJournalView();
+      } else if (_notesHubMode === 'apple_note' && appPreferences.enabled_modules?.apple_notes !== false) {
+        await loadAppleNotesView();
       } else {
-        if (_notesHubMode === 'journal') switchNotesHubMode('memo');
+        if (_notesHubMode !== 'memo') switchNotesHubMode('memo');
         await loadMemosView();
       }
     }
@@ -14626,8 +15013,8 @@ void main() {
       if (!box) return;
       if (res.error) {
         box.className = 'memo-list-stack';
-        box.innerHTML = `<div class="card-box memo-empty-card" style="color:#dc2626;">加载备忘录失败: ${esc(res.error)}</div>`;
-        renderLoadMoreBar('memoLoadMoreBar', 0, 0, false, MEMO_PAGE_SIZE, '条备忘录', 'loadMemosView({ append: true })');
+        box.innerHTML = `<div class="card-box memo-empty-card" style="color:#dc2626;">加载便签失败: ${esc(res.error)}</div>`;
+        renderLoadMoreBar('memoLoadMoreBar', 0, 0, false, MEMO_PAGE_SIZE, '条便签', 'loadMemosView({ append: true })');
         return;
       }
 
@@ -14696,7 +15083,7 @@ void main() {
                 </div>
               </div>
               <div class="inline-edit-row">
-                <input id="inlineMemoTitle" value="${esc(n.title || '')}" placeholder="备忘标题（可选）..." style="flex:1;min-width:160px;font-weight:700;" />
+                <input id="inlineMemoTitle" value="${esc(n.title || '')}" placeholder="便签标题（可选）..." style="flex:1;min-width:160px;font-weight:700;" />
                 <input id="inlineMemoTags" value="${esc((n.tags || []).join(' '))}" placeholder="#标签（空格分隔）" style="width:170px;" />
               </div>
               <textarea id="inlineMemoContent" rows="5" placeholder="Markdown 正文（支持粘贴/拖拽图片，Ctrl/Cmd+Enter 快速保存）..." onpaste="handleImagePaste(event, 'memoInline')" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();saveInlineMemoEdit(document.getElementById('inlineMemoSaveBtn'));}"></textarea>
@@ -14720,7 +15107,7 @@ void main() {
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 ${n.pinned ? `<span class="tag" style="background:var(--primary);color:#fff;">📌 置顶</span>` : ''}
-                ${n.extract_memory ? `<span class="tag" title="已开启后台静默提炼长期偏好/事实">🧠 记忆联动</span>` : `<span class="tag">📌 纯备忘</span>`}
+                ${n.extract_memory ? `<span class="tag" title="已开启后台静默提炼长期偏好/事实">🧠 记忆联动</span>` : `<span class="tag">📌 纯便签</span>`}
                 ${tagsPills}
               </div>
               <span style="font-size:11px;color:var(--muted);">🕒 ${esc((n.updated_at || n.created_at || '').slice(0, 16).replace('T', ' '))}</span>
@@ -14736,7 +15123,7 @@ void main() {
             </div>
           </div>
         `;
-      }).join('') : `<div class="card-box memo-empty-card" style="color:var(--muted);">暂无匹配的备忘录，在上方写下第一条 Markdown 备忘或拖拽粘贴一张图片吧。</div>`;
+      }).join('') : `<div class="card-box memo-empty-card" style="color:var(--muted);">暂无匹配的便签，在上方写下第一条 Markdown 便签或拖拽粘贴一张图片吧。</div>`;
 
       if (_inlineEditMemoId) {
         const editingItem = _cachedMemosById[_inlineEditMemoId];
@@ -14756,7 +15143,7 @@ void main() {
         _memoTotal,
         _memoHasMore,
         MEMO_PAGE_SIZE,
-        '条备忘录',
+        '条便签',
         'loadMemosView({ append: true })'
       );
     }
@@ -14797,7 +15184,7 @@ void main() {
       const content = (document.getElementById('inlineMemoContent')?.value || '').trim();
       const mediaIds = (_pendingMediaDrafts.memoInline || []).map(m => m.media_id);
       if (!content && !title && !mediaIds.length && !(_existingEditMedia.memoInline || []).length) {
-        return showToast('请输入备忘内容、标题或附加图片');
+        return showToast('请输入便签内容、标题或附加图片');
       }
       await withBtnBusy(btn, '⏳ 保存中', async () => {
         const res = await apiPost('/api/memos/save', {
@@ -14829,7 +15216,7 @@ void main() {
         _existingEditMedia.memoInline = [];
         _pendingMediaDrafts.memoInline = [];
         renderMemosStream();
-        showToast(extractMemory ? '✅ 备忘已保存，后台静默提炼长期偏好与事实' : '✅ 备忘录已保存');
+        showToast(extractMemory ? '✅ 便签已保存，后台静默提炼长期偏好与事实' : '✅ 便签已保存');
       });
     }
 
@@ -14840,7 +15227,7 @@ void main() {
       document.getElementById('memoPinnedCheck').checked = false;
       document.getElementById('memoExtractCheck').checked = false;
       document.getElementById('notesEditorInput').value = '';
-      document.getElementById('memoSaveBtn').textContent = '✍️ 保存备忘';
+      document.getElementById('memoSaveBtn').textContent = '✍️ 保存便签';
       document.getElementById('memoCancelEditBtn').style.display = 'none';
       _existingEditMedia.notes = [];
       _pendingMediaDrafts.notes = [];
@@ -14850,7 +15237,7 @@ void main() {
     async function toggleMemoPin(noteId, nextPinned) {
       const res = await apiPost('/api/memos/pin', { note_id: noteId, pinned: Boolean(nextPinned) });
       if (res.error) return showToast(`置顶操作失败: ${res.error}`, 'error');
-      showToast(nextPinned ? '📌 已置顶备忘录' : '已取消置顶');
+      showToast(nextPinned ? '📌 已置顶便签' : '已取消置顶');
       await loadMemosView();
       if (_detailModalState && _detailModalState.kind === 'memo' && _detailModalState.noteId === noteId) {
         if (_cachedMemosById[noteId]) openNoteDetailModal('memo', noteId);
@@ -14867,7 +15254,7 @@ void main() {
       const content = (el?.value || '').trim();
       const mediaIds = _pendingMediaDrafts.notes.map(m => m.media_id);
       if (!content && !title && !mediaIds.length && !(_existingEditMedia.notes || []).length && !noteId) {
-        return showToast('请输入备忘内容、标题或附加图片');
+        return showToast('请输入便签内容、标题或附加图片');
       }
       await withBtnBusy(btn, '⏳ 保存中', async () => {
         const res = await apiPost('/api/memos/save', {
@@ -14881,9 +15268,603 @@ void main() {
         });
         if (res.error) return showToast(`保存失败: ${res.error}`, 'error');
         resetMemoCompose();
-        showToast(extractMemory ? '✅ 备忘已保存，后台静默提炼长期偏好与事实' : '✅ 备忘录已保存');
+        showToast(extractMemory ? '✅ 便签已保存，后台静默提炼长期偏好与事实' : '✅ 便签已保存');
         await loadMemosView();
       });
+    }
+
+    // ---------------- Apple Notes Studio (📒 备忘录) ----------------
+    function _appleHeaders(extra = {}) {
+      const h = { ...extra };
+      if (_appleLockToken) h['X-Apple-Notes-Lock-Token'] = _appleLockToken;
+      return h;
+    }
+
+    async function loadAppleNotesView(opts = {}) {
+      const q = (document.getElementById('appleNoteSearchInput')?.value || '').trim();
+      const params = new URLSearchParams({ folder_id: _appleFolderId || 'all', limit: '150' });
+      if (q) params.set('q', q);
+      if (_appleSelectedTag) params.set('tag', _appleSelectedTag);
+      if (_appleLockToken) params.set('lock_token', _appleLockToken);
+
+      const res = await apiGet(`/api/apple-notes/workspace?${params.toString()}`);
+      if (res.error) {
+        const listPane = document.getElementById('appleNotesListPane');
+        if (listPane) listPane.innerHTML = `<div style="padding:16px;color:#dc2626;font-size:13px;">加载备忘录失败: ${esc(res.error)}</div>`;
+        return;
+      }
+      _appleWorkspace = res;
+      _appleNotesById = {};
+      (res.notes || []).forEach(n => { _appleNotesById[n.note_id] = n; });
+      if (_appleLockToken && !res.unlocked) {
+        _appleLockToken = '';
+      }
+      renderAppleSidebar();
+      renderAppleNotesList();
+
+      const preferredId = opts.selectNoteId || _appleSelectedNoteId;
+      if (preferredId && _appleNotesById[preferredId]) {
+        selectAppleNote(preferredId, { skipDirtyPrompt: true });
+      } else if ((res.notes || []).length > 0) {
+        selectAppleNote(res.notes[0].note_id, { skipDirtyPrompt: true });
+      } else {
+        renderAppleEmptyOrDraftEditor();
+      }
+    }
+
+    function renderAppleSidebar() {
+      const ws = _appleWorkspace;
+      if (!ws) return;
+      const sc = ws.smart_counts || {};
+      const smartEl = document.getElementById('appleSmartFolderList');
+      if (smartEl) {
+        const smartDefs = [
+          { id: 'all', icon: '📁', name: '全部备忘录', cnt: sc.all || 0 },
+          { id: 'pinned', icon: '📌', name: '置顶备忘录', cnt: sc.pinned || 0 },
+          ...(sc.locked > 0 ? [{ id: 'locked', icon: '🔒', name: '已锁定', cnt: sc.locked || 0 }] : []),
+          { id: 'trash', icon: '🗑️', name: '最近删除', cnt: sc.trash || 0 },
+        ];
+        smartEl.innerHTML = smartDefs.map(f => `
+          <div class="an-folder-row ${_appleFolderId === f.id ? 'active' : ''}" onclick="selectAppleFolder('${esc(f.id)}')">
+            <span>${f.icon}</span>
+            <span class="an-folder-name">${esc(f.name)}</span>
+            <span class="an-folder-cnt">${f.cnt}</span>
+          </div>
+        `).join('');
+      }
+
+      const customEl = document.getElementById('appleCustomFolderList');
+      const folderSelect = document.getElementById('appleNoteFolderSelect');
+      const folders = ws.folders || [];
+      if (customEl) {
+        customEl.innerHTML = folders.map(f => `
+          <div class="an-folder-row ${_appleFolderId === f.folder_id ? 'active' : ''}" onclick="selectAppleFolder('${esc(f.folder_id)}')">
+            <span>${esc(f.icon || '📁')}</span>
+            <span class="an-folder-name">${esc(f.name)}</span>
+            ${f.is_default ? '' : `
+              <span class="an-folder-ops">
+                <button type="button" class="an-mini-icon-btn" title="重命名文件夹" onclick="event.stopPropagation(); openAppleFolderModal('${esc(f.folder_id)}')">✏️</button>
+                <button type="button" class="an-mini-icon-btn" title="删除文件夹" onclick="event.stopPropagation(); deleteAppleFolder('${esc(f.folder_id)}')">🗑️</button>
+              </span>
+            `}
+            <span class="an-folder-cnt">${f.note_count || 0}</span>
+          </div>
+        `).join('');
+      }
+      if (folderSelect) {
+        folderSelect.innerHTML = folders.map(f => `<option value="${esc(f.folder_id)}">${esc(f.icon || '📁')} ${esc(f.name)}</option>`).join('');
+      }
+
+      const tagsEl = document.getElementById('appleTagsCloud');
+      if (tagsEl) {
+        const tc = ws.tags_catalog || [];
+        tagsEl.innerHTML = tc.length ? tc.map(item => `
+          <button type="button" class="tag-filter-pill ${_appleSelectedTag === item.tag ? 'active' : ''}" style="font-size:11px;padding:2px 8px;" data-tag="${esc(item.tag)}" onclick="filterAppleNotesByTag(this.dataset.tag)">#${esc(item.tag)} (${item.count})</button>
+        `).join('') : `<span style="font-size:11.5px;color:var(--muted);">输入 #标签 即可自动归类</span>`;
+      }
+
+      const hdrEl = document.getElementById('appleCurrentFolderHeading');
+      if (hdrEl) {
+        if (_appleFolderId === 'all') hdrEl.textContent = '📁 全部备忘录';
+        else if (_appleFolderId === 'pinned') hdrEl.textContent = '📌 置顶备忘录';
+        else if (_appleFolderId === 'locked') hdrEl.textContent = '🔒 已锁定备忘录';
+        else if (_appleFolderId === 'trash') hdrEl.textContent = '🗑️ 最近删除';
+        else {
+          const found = folders.find(x => x.folder_id === _appleFolderId);
+          hdrEl.textContent = found ? `${found.icon || '📁'} ${found.name}` : '📁 备忘录';
+        }
+      }
+    }
+
+    function selectAppleFolder(fid) {
+      if (_appleNoteDirty && _appleSelectedNoteId) {
+        saveCurrentAppleNote(null, { silent: true });
+      }
+      _appleFolderId = fid || 'all';
+      _appleSelectedNoteId = '';
+      loadAppleNotesView();
+    }
+
+    function filterAppleNotesByTag(tag) {
+      _appleSelectedTag = _appleSelectedTag === tag ? '' : tag;
+      loadAppleNotesView();
+    }
+
+    function toggleAppleNoteLayout() {
+      _appleNoteLayout = _appleNoteLayout === 'list' ? 'gallery' : 'list';
+      const btn = document.getElementById('appleLayoutBtn');
+      if (btn) btn.textContent = _appleNoteLayout === 'list' ? '⊞' : '☰';
+      renderAppleNotesList();
+    }
+
+    function renderAppleNotesList() {
+      const box = document.getElementById('appleNotesListPane');
+      if (!box || !_appleWorkspace) return;
+      box.className = `an-list-scroll${_appleNoteLayout === 'gallery' ? ' is-gallery' : ''}`;
+      const notes = _appleWorkspace.notes || [];
+      if (!notes.length) {
+        box.innerHTML = `<div style="grid-column:1/-1;padding:28px 12px;text-align:center;color:var(--muted);font-size:12.5px;">${_appleFolderId === 'trash' ? '最近删除中暂无备忘录' : '暂无备忘录，点击右上角「＋ 新建」或在顶部输入「放到备忘录：…」'}</div>`;
+        return;
+      }
+      let html = '';
+      let lastGroup = '';
+      if (_appleFolderId === 'trash') {
+        html += `<div class="an-group-hdr"><span>🗑️ 最近删除 (${notes.length})</span><button type="button" style="font-size:11px;padding:2px 8px;color:#b91c1c;" onclick="emptyAppleNotesTrash()">清空全部</button></div>`;
+        lastGroup = '最近删除';
+      }
+      for (const n of notes) {
+        const grp = n.time_group || '今天';
+        if (grp !== lastGroup) {
+          lastGroup = grp;
+          html += `<div class="an-group-hdr"><span>${esc(grp)}</span></div>`;
+        }
+        const chk = n.checklist_stats || { total: 0, done: 0 };
+        const chkBadge = chk.total > 0 ? `<span class="tag" style="font-size:10px;padding:1px 5px;">☑ ${chk.done}/${chk.total}</span>` : '';
+        const lockIco = n.is_locked ? (n.redacted_locked ? '🔒 ' : '🔓 ') : '';
+        const pinIco = n.pinned ? '📌 ' : '';
+        const shortTime = (n.updated_at || n.created_at || '').slice(5, 16).replace('T', ' ');
+        html += `
+          <div class="an-note-row ${_appleSelectedNoteId === n.note_id ? 'active' : ''}" data-note-id="${esc(n.note_id)}" onclick="selectAppleNote('${esc(n.note_id)}')">
+            <div class="an-note-title">${pinIco}${lockIco}${esc(n.display_title || '新建备忘录')}</div>
+            <div class="an-note-meta">
+              <span>${esc(shortTime)}</span>
+              <span class="an-note-snip">${esc(n.snippet || (n.redacted_locked ? '🔒 已锁定' : '无附加文本'))}</span>
+            </div>
+            <div class="an-note-meta" style="justify-content:space-between;">
+              <span style="font-size:10.5px;">📁 ${esc(n.folder_name || '默认备忘录')}</span>
+              ${chkBadge}
+            </div>
+          </div>
+        `;
+      }
+      box.innerHTML = html;
+    }
+
+    function renderAppleEmptyOrDraftEditor() {
+      _appleSelectedNoteId = '';
+      _appleNoteDirty = false;
+      _existingEditMedia.appleNote = [];
+      _pendingMediaDrafts.appleNote = [];
+      renderPendingMediaDrafts('appleNote');
+      const gate = document.getElementById('appleNoteLockedGate');
+      const trashBar = document.getElementById('appleNoteTrashBar');
+      const body = document.getElementById('appleNoteEditorBody');
+      if (gate) gate.style.display = 'none';
+      if (trashBar) trashBar.style.display = 'none';
+      if (body) body.style.display = 'flex';
+      const titleEl = document.getElementById('appleNoteTitleInput');
+      const tagsEl = document.getElementById('appleNoteTagsInput');
+      const edEl = document.getElementById('appleNoteEditorInput');
+      if (titleEl) titleEl.value = '';
+      if (tagsEl) tagsEl.value = '';
+      if (edEl) edEl.value = '';
+      const sel = document.getElementById('appleNoteFolderSelect');
+      const defFid = _appleWorkspace?.default_folder_id || '';
+      if (sel) sel.value = (_appleFolderId && !['all', 'pinned', 'locked', 'trash'].includes(_appleFolderId)) ? _appleFolderId : defFid;
+      const extChk = document.getElementById('appleNoteExtractCheck');
+      if (extChk) extChk.checked = false;
+      const pinBtn = document.getElementById('appleNotePinBtn');
+      if (pinBtn) pinBtn.textContent = '📌 置顶';
+      const lockBtn = document.getElementById('appleNoteLockBtn');
+      if (lockBtn) lockBtn.textContent = '🔒 锁定';
+      const relockBtn = document.getElementById('appleNoteRelockBtn');
+      if (relockBtn) relockBtn.style.display = 'none';
+      const statusEl = document.getElementById('appleNoteSaveStatus');
+      if (statusEl) statusEl.textContent = '新备忘录草稿';
+      const tsRow = document.getElementById('appleNoteTimestampRow');
+      if (tsRow) tsRow.innerHTML = '';
+    }
+
+    function selectAppleNote(noteId, opts = {}) {
+      if (!opts.skipDirtyPrompt && _appleNoteDirty && _appleSelectedNoteId && _appleSelectedNoteId !== noteId) {
+        saveCurrentAppleNote(null, { silent: true });
+      }
+      const n = _appleNotesById[noteId];
+      if (!n) return renderAppleEmptyOrDraftEditor();
+      _appleSelectedNoteId = n.note_id;
+      _appleNoteDirty = false;
+      document.querySelectorAll('#appleNotesListPane .an-note-row').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-note-id') === noteId);
+      });
+
+      const gate = document.getElementById('appleNoteLockedGate');
+      const trashBar = document.getElementById('appleNoteTrashBar');
+      const body = document.getElementById('appleNoteEditorBody');
+      const inTrash = Boolean(n.trashed_at) || _appleFolderId === 'trash';
+
+      if (trashBar) trashBar.style.display = inTrash ? 'flex' : 'none';
+      if (n.redacted_locked && !inTrash) {
+        if (gate) gate.style.display = 'flex';
+        if (body) body.style.display = 'none';
+        const pwIn = document.getElementById('appleGatePasswordInput');
+        if (pwIn) pwIn.value = '';
+      } else {
+        if (gate) gate.style.display = 'none';
+        if (body) body.style.display = 'flex';
+      }
+
+      const sel = document.getElementById('appleNoteFolderSelect');
+      if (sel && n.folder_id) sel.value = n.folder_id;
+      const pinBtn = document.getElementById('appleNotePinBtn');
+      if (pinBtn) pinBtn.textContent = n.pinned ? '取消置顶' : '📌 置顶';
+      const lockBtn = document.getElementById('appleNoteLockBtn');
+      if (lockBtn) lockBtn.textContent = n.is_locked ? '🔓 取消锁定' : '🔒 锁定';
+      const relockBtn = document.getElementById('appleNoteRelockBtn');
+      if (relockBtn) relockBtn.style.display = (_appleLockToken && _appleWorkspace?.smart_counts?.locked > 0) ? '' : 'none';
+      const extChk = document.getElementById('appleNoteExtractCheck');
+      if (extChk) {
+        extChk.checked = Boolean(n.extract_memory);
+        extChk.disabled = Boolean(n.is_locked || inTrash);
+      }
+
+      const titleEl = document.getElementById('appleNoteTitleInput');
+      const tagsEl = document.getElementById('appleNoteTagsInput');
+      const edEl = document.getElementById('appleNoteEditorInput');
+      if (titleEl) { titleEl.value = n.title || ''; titleEl.readOnly = inTrash; }
+      if (tagsEl) { tagsEl.value = (n.tags || []).join(' '); tagsEl.readOnly = inTrash; }
+      if (edEl) { edEl.value = n.content || ''; edEl.readOnly = inTrash; }
+
+      _existingEditMedia.appleNote = Array.isArray(n.media) ? n.media.slice() : [];
+      _pendingMediaDrafts.appleNote = [];
+      renderPendingMediaDrafts('appleNote');
+
+      const statusEl = document.getElementById('appleNoteSaveStatus');
+      if (statusEl) statusEl.textContent = n.redacted_locked ? '🔒 已锁定' : `v${n.revision || 1} · 已同步`;
+      const tsRow = document.getElementById('appleNoteTimestampRow');
+      if (tsRow) {
+        const upd = (n.updated_at || n.created_at || '').slice(0, 16).replace('T', ' ');
+        const chk = n.checklist_stats || { total: 0, done: 0 };
+        tsRow.innerHTML = `<span>🕒 更新于 ${esc(upd)}</span><span>${chk.total > 0 ? `☑ 清单进度 ${chk.done}/${chk.total}` : `📁 ${esc(n.folder_name || '默认备忘录')}`}</span>`;
+      }
+    }
+
+    function createBlankAppleNote() {
+      if (_appleNoteDirty && _appleSelectedNoteId) {
+        saveCurrentAppleNote(null, { silent: true });
+      }
+      if (_appleFolderId === 'trash' || _appleFolderId === 'locked') {
+        _appleFolderId = 'all';
+        renderAppleSidebar();
+      }
+      renderAppleEmptyOrDraftEditor();
+      document.querySelectorAll('#appleNotesListPane .an-note-row').forEach(el => el.classList.remove('active'));
+      document.getElementById('appleNoteTitleInput')?.focus();
+    }
+
+    function markAppleNoteDirty() {
+      _appleNoteDirty = true;
+      const statusEl = document.getElementById('appleNoteSaveStatus');
+      if (statusEl) statusEl.textContent = '未保存修改…';
+      scheduleAppleNoteAutoSave();
+    }
+
+    function scheduleAppleNoteAutoSave() {
+      if (_appleAutoSaveTimer) clearTimeout(_appleAutoSaveTimer);
+      _appleAutoSaveTimer = setTimeout(() => {
+        _appleAutoSaveTimer = null;
+        if (_appleSelectedNoteId && _appleNoteDirty) {
+          saveCurrentAppleNote(null, { silent: true });
+        }
+      }, 950);
+    }
+
+    async function saveCurrentAppleNote(btn = null, opts = {}) {
+      if (_appleAutoSaveTimer) {
+        clearTimeout(_appleAutoSaveTimer);
+        _appleAutoSaveTimer = null;
+      }
+      const title = (document.getElementById('appleNoteTitleInput')?.value || '').trim();
+      const tagsRaw = (document.getElementById('appleNoteTagsInput')?.value || '').trim();
+      const content = (document.getElementById('appleNoteEditorInput')?.value || '').trim();
+      const folderId = document.getElementById('appleNoteFolderSelect')?.value || _appleWorkspace?.default_folder_id || '';
+      const extractMemory = Boolean(document.getElementById('appleNoteExtractCheck')?.checked);
+      const mediaIds = (_pendingMediaDrafts.appleNote || []).map(m => m.media_id);
+      const hasExistingMedia = (_existingEditMedia.appleNote || []).length > 0;
+      if (!content && !title && !mediaIds.length && !hasExistingMedia) {
+        if (!opts.silent) showToast('请输入备忘录内容、标题或附加图片');
+        return;
+      }
+      const statusEl = document.getElementById('appleNoteSaveStatus');
+      if (statusEl) statusEl.textContent = '保存中…';
+      const curNote = _appleNotesById[_appleSelectedNoteId];
+      const runSave = async () => {
+        const res = await apiPost('/api/apple-notes/save', {
+          note_id: _appleSelectedNoteId || '',
+          folder_id: folderId,
+          title,
+          content,
+          tags: tagsRaw,
+          pinned: Boolean(curNote?.pinned),
+          is_locked: Boolean(curNote?.is_locked),
+          extract_memory: extractMemory,
+          media_ids: mediaIds,
+          lock_token: _appleLockToken,
+        });
+        if (res.error) {
+          if (statusEl) statusEl.textContent = '保存失败';
+          return showToast(`保存备忘录失败: ${res.error}`, 'error');
+        }
+        _appleNoteDirty = false;
+        const savedId = res.note?.note_id || _appleSelectedNoteId;
+        if (!opts.silent) showToast('📒 备忘录已保存');
+        await loadAppleNotesView({ selectNoteId: savedId });
+      };
+      if (btn) await withBtnBusy(btn, '⏳ 保存中', runSave);
+      else await runSave();
+    }
+
+    async function toggleCurrentAppleNotePin() {
+      if (!_appleSelectedNoteId) return showToast('请先保存该备忘录');
+      const cur = _appleNotesById[_appleSelectedNoteId];
+      if (!cur) return;
+      const res = await apiPost('/api/apple-notes/pin', {
+        note_id: cur.note_id,
+        pinned: !cur.pinned,
+        lock_token: _appleLockToken,
+      });
+      if (res.error) return showToast(`置顶操作失败: ${res.error}`, 'error');
+      showToast(!cur.pinned ? '📌 已置顶备忘录' : '已取消置顶');
+      await loadAppleNotesView({ selectNoteId: cur.note_id });
+    }
+
+    async function moveCurrentAppleNote(folderId) {
+      if (!_appleSelectedNoteId || !folderId) return;
+      const res = await apiPost('/api/apple-notes/move', {
+        note_id: _appleSelectedNoteId,
+        folder_id: folderId,
+        lock_token: _appleLockToken,
+      });
+      if (res.error) return showToast(`移动失败: ${res.error}`, 'error');
+      showToast('📁 已移动到目标文件夹');
+      await loadAppleNotesView({ selectNoteId: _appleSelectedNoteId });
+    }
+
+    async function trashCurrentAppleNote() {
+      if (!_appleSelectedNoteId) return renderAppleEmptyOrDraftEditor();
+      const res = await apiPost('/api/apple-notes/trash', {
+        action: 'trash',
+        note_id: _appleSelectedNoteId,
+      });
+      if (res.error) return showToast(`删除失败: ${res.error}`, 'error');
+      _appleSelectedNoteId = '';
+      _appleNoteDirty = false;
+      showToast('🗑️ 已移入「最近删除」');
+      await loadAppleNotesView();
+    }
+
+    async function restoreCurrentAppleNote() {
+      if (!_appleSelectedNoteId) return;
+      const res = await apiPost('/api/apple-notes/trash', {
+        action: 'restore',
+        note_id: _appleSelectedNoteId,
+      });
+      if (res.error) return showToast(`恢复失败: ${res.error}`, 'error');
+      const restoredId = _appleSelectedNoteId;
+      _appleFolderId = 'all';
+      showToast('↩ 已恢复到备忘录');
+      await loadAppleNotesView({ selectNoteId: restoredId });
+    }
+
+    async function deleteCurrentAppleNotePermanent() {
+      if (!_appleSelectedNoteId) return;
+      const ok = await askConfirmModal(
+        '确认永久删除这条备忘录？删除后不可恢复。',
+        { title: '🗑️ 永久删除备忘录', confirmText: '永久删除', danger: true }
+      );
+      if (!ok) return;
+      const res = await apiPost('/api/apple-notes/trash', {
+        action: 'delete_permanent',
+        note_id: _appleSelectedNoteId,
+      });
+      if (res.error) return showToast(`永久删除失败: ${res.error}`, 'error');
+      _appleSelectedNoteId = '';
+      showToast('🧹 已永久删除备忘录');
+      await loadAppleNotesView();
+    }
+
+    async function emptyAppleNotesTrash() {
+      const ok = await askConfirmModal(
+        '确认清空「最近删除」中的全部备忘录？此操作不可撤销。',
+        { title: '🧹 清空最近删除', confirmText: '全部清空', danger: true }
+      );
+      if (!ok) return;
+      const res = await apiPost('/api/apple-notes/trash', { action: 'empty_trash' });
+      if (res.error) return showToast(`清空失败: ${res.error}`, 'error');
+      _appleSelectedNoteId = '';
+      showToast(`🧹 已永久清空 ${res.deleted_count || 0} 条备忘录`);
+      await loadAppleNotesView();
+    }
+
+    function openAppleFolderModal(editFolderId = '') {
+      const modal = document.getElementById('appleFolderModal');
+      if (!modal) return;
+      const f = editFolderId ? (_appleWorkspace?.folders || []).find(x => x.folder_id === editFolderId) : null;
+      document.getElementById('appleFolderEditId').value = f ? f.folder_id : '';
+      document.getElementById('appleFolderModalTitle').textContent = f ? '✏️ 重命名文件夹' : '📁 新建文件夹';
+      document.getElementById('appleFolderIconInput').value = f ? (f.icon || '📁') : '📁';
+      document.getElementById('appleFolderNameInput').value = f ? f.name : '';
+      modal.classList.add('open');
+      setTimeout(() => document.getElementById('appleFolderNameInput')?.focus(), 40);
+    }
+
+    function closeAppleFolderModal() {
+      document.getElementById('appleFolderModal')?.classList.remove('open');
+    }
+
+    async function submitAppleFolderModal() {
+      const folderId = document.getElementById('appleFolderEditId')?.value || '';
+      const icon = (document.getElementById('appleFolderIconInput')?.value || '📁').trim() || '📁';
+      const name = (document.getElementById('appleFolderNameInput')?.value || '').trim();
+      if (!name) return showToast('请输入文件夹名称');
+      const res = await apiPost('/api/apple-notes/folder/save', { folder_id: folderId, name, icon });
+      if (res.error) return showToast(`保存文件夹失败: ${res.error}`, 'error');
+      closeAppleFolderModal();
+      showToast(folderId ? '✅ 文件夹已重命名' : '✅ 已创建新文件夹');
+      if (!folderId && res.folder?.folder_id) _appleFolderId = res.folder.folder_id;
+      await loadAppleNotesView();
+    }
+
+    async function deleteAppleFolder(folderId) {
+      const ok = await askConfirmModal(
+        '确认删除该文件夹？文件夹内的备忘录将自动移回「默认备忘录」，不会丢失。',
+        { title: '🗑️ 删除文件夹', confirmText: '删除文件夹', danger: true }
+      );
+      if (!ok) return;
+      const res = await apiPost('/api/apple-notes/folder/delete', { folder_id: folderId });
+      if (res.error) return showToast(`删除文件夹失败: ${res.error}`, 'error');
+      if (_appleFolderId === folderId) _appleFolderId = 'all';
+      showToast('📁 已删除文件夹，备忘录已安全保留');
+      await loadAppleNotesView();
+    }
+
+    async function handleAppleLockBtnClick() {
+      if (!_appleSelectedNoteId) return showToast('请先保存该备忘录');
+      const cur = _appleNotesById[_appleSelectedNoteId];
+      if (!cur) return;
+      if (!_appleWorkspace?.has_lock_password) {
+        _appleLockModalMode = 'set_and_lock';
+        openAppleLockModal(false);
+        return;
+      }
+      if (!_appleLockToken) {
+        _appleLockModalMode = 'verify_and_toggle';
+        openAppleLockModal(false, true);
+        return;
+      }
+      await toggleCurrentAppleLockOnServer(!cur.is_locked);
+    }
+
+    async function toggleCurrentAppleLockOnServer(nextLocked) {
+      if (!_appleSelectedNoteId) return;
+      const res = await apiPost('/api/apple-notes/lock', {
+        action: 'toggle_note',
+        note_id: _appleSelectedNoteId,
+        locked: Boolean(nextLocked),
+        lock_token: _appleLockToken,
+      });
+      if (res.error) return showToast(`锁定操作失败: ${res.error}`, 'error');
+      if (res.lock_token) _appleLockToken = res.lock_token;
+      showToast(nextLocked ? '🔒 已锁定备忘录' : '🔓 已取消锁定');
+      await loadAppleNotesView({ selectNoteId: _appleSelectedNoteId });
+    }
+
+    function openAppleLockModal(isChangePassword = false, verifyOnly = false) {
+      const modal = document.getElementById('appleLockModal');
+      if (!modal) return;
+      const oldWrap = document.getElementById('appleLockOldWrap');
+      const titleEl = document.getElementById('appleLockModalTitle');
+      const descEl = document.getElementById('appleLockModalDesc');
+      document.getElementById('appleLockOldInput').value = '';
+      document.getElementById('appleLockPwInput').value = '';
+      if (verifyOnly) {
+        titleEl.textContent = '🔓 验证备忘录锁定密码';
+        descEl.textContent = '请输入你设置的备忘录锁定密码以继续操作。';
+        if (oldWrap) oldWrap.style.display = 'none';
+      } else {
+        titleEl.textContent = isChangePassword ? '🔑 修改备忘录锁定密码' : '🔒 设置备忘录锁定密码';
+        descEl.textContent = '设置密码后可一键锁定私密备忘录，未解锁前正文不会在列表和搜索中暴露。';
+        if (oldWrap) oldWrap.style.display = isChangePassword ? '' : 'none';
+      }
+      modal.classList.add('open');
+      setTimeout(() => document.getElementById('appleLockPwInput')?.focus(), 40);
+    }
+
+    function closeAppleLockModal() {
+      document.getElementById('appleLockModal')?.classList.remove('open');
+    }
+
+    async function submitAppleLockModal() {
+      const pw = document.getElementById('appleLockPwInput')?.value || '';
+      const oldPw = document.getElementById('appleLockOldInput')?.value || '';
+      if (!pw) return showToast('请输入密码');
+      if (_appleLockModalMode === 'verify_and_toggle') {
+        const res = await apiPost('/api/apple-notes/lock', { action: 'verify', password: pw });
+        if (res.error) return showToast(res.error, 'error');
+        _appleLockToken = res.lock_token || '';
+        closeAppleLockModal();
+        const cur = _appleNotesById[_appleSelectedNoteId];
+        if (cur) await toggleCurrentAppleLockOnServer(!cur.is_locked);
+        return;
+      }
+      const res = await apiPost('/api/apple-notes/lock', {
+        action: 'set_password',
+        password: pw,
+        old_password: oldPw,
+      });
+      if (res.error) return showToast(res.error, 'error');
+      _appleLockToken = res.lock_token || '';
+      closeAppleLockModal();
+      showToast('🔑 备忘录锁定密码已设置');
+      if (_appleLockModalMode === 'set_and_lock' && _appleSelectedNoteId) {
+        await toggleCurrentAppleLockOnServer(true);
+      } else {
+        await loadAppleNotesView({ selectNoteId: _appleSelectedNoteId });
+      }
+    }
+
+    async function unlockAppleNoteFromGate() {
+      const pw = document.getElementById('appleGatePasswordInput')?.value || '';
+      if (!pw) return showToast('请输入锁定密码');
+      const res = await apiPost('/api/apple-notes/lock', { action: 'verify', password: pw });
+      if (res.error) return showToast(res.error, 'error');
+      _appleLockToken = res.lock_token || '';
+      showToast('🔓 已解锁备忘录');
+      await loadAppleNotesView({ selectNoteId: _appleSelectedNoteId });
+    }
+
+    function lockAppleNotesSession() {
+      _appleLockToken = '';
+      showToast('🔐 已重新锁定加密备忘录');
+      loadAppleNotesView({ selectNoteId: _appleSelectedNoteId });
+    }
+
+    function applyAppleNoteEditorCmd(cmd) {
+      const ta = document.getElementById('appleNoteEditorInput');
+      if (!ta || ta.readOnly) return;
+      ta.focus();
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      const val = ta.value || '';
+      const selText = val.slice(start, end);
+      let replacement = selText;
+      if (cmd === 'h1') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}# ${selText || '大标题'}`;
+      else if (cmd === 'h2') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}## ${selText || '小标题'}`;
+      else if (cmd === 'h3') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}### ${selText || '副标题'}`;
+      else if (cmd === 'bold') replacement = `**${selText || '加粗文字'}**`;
+      else if (cmd === 'italic') replacement = `*${selText || '斜体文字'}*`;
+      else if (cmd === 'underline') replacement = `<u>${selText || '下划线文字'}</u>`;
+      else if (cmd === 'strike') replacement = `~~${selText || '删除线文字'}~~`;
+      else if (cmd === 'task') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}- [ ] ${selText || '核对事项'}`;
+      else if (cmd === 'ul') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}- ${selText || '列表项'}`;
+      else if (cmd === 'ol') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}1. ${selText || '编号项'}`;
+      else if (cmd === 'quote') replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}> ${selText || '引用内容'}`;
+      else if (cmd === 'code') replacement = `\`${selText || 'code'}\``;
+      else if (cmd === 'table') {
+        replacement = `${start > 0 && val[start - 1] !== '\n' ? '\n' : ''}| 列 1 | 列 2 |\n| --- | --- |\n| 内容 | 内容 |\n`;
+      }
+      ta.value = val.slice(0, start) + replacement + val.slice(end);
+      try { ta.setSelectionRange(start + replacement.length, start + replacement.length); } catch (e) {}
+      markAppleNoteDirty();
     }
 
     // ---------------- Daily Journal Studio ----------------
@@ -14992,7 +15973,7 @@ void main() {
       } else {
         const tagsHtml = (item.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('');
         if (titleEl) {
-          titleEl.textContent = `📌 ${item.title || '备忘录详情'}`;
+          titleEl.textContent = `📌 ${item.title || '便签详情'}`;
         }
         if (metaEl) {
           metaEl.innerHTML = [
@@ -15011,7 +15992,7 @@ void main() {
         if (actionsEl) {
           actionsEl.innerHTML = `
             <button type="button" onclick="toggleMemoPin('${esc(item.note_id)}', ${item.pinned ? 'false' : 'true'})">${item.pinned ? '取消置顶' : '📌 置顶'}</button>
-            <button type="button" class="primary" onclick="startDetailModalEdit()">✏️ 编辑备忘</button>
+            <button type="button" class="primary" onclick="startDetailModalEdit()">✏️ 编辑便签</button>
             <button type="button" style="color:#b91c1c;" onclick="forgetNoteFromStream('${esc(item.note_id)}')">🗑️ 遗忘</button>
           `;
         }
@@ -15064,7 +16045,7 @@ void main() {
           bodyEl.innerHTML = `
             <div style="display:grid;gap:10px;" ondragover="event.preventDefault()" ondrop="onInlineCardDrop(event, 'memoDetail')">
               <div class="inline-edit-row">
-                <input id="detailMemoTitle" value="${esc(item.title || '')}" placeholder="备忘标题（可选）..." style="flex:1;min-width:180px;font-weight:700;" />
+                <input id="detailMemoTitle" value="${esc(item.title || '')}" placeholder="便签标题（可选）..." style="flex:1;min-width:180px;font-weight:700;" />
                 <input id="detailMemoTags" value="${esc((item.tags || []).join(' '))}" placeholder="#标签（空格分隔）" style="width:180px;" />
               </div>
               <div class="inline-edit-row">
@@ -15089,7 +16070,7 @@ void main() {
               <button type="button" class="voice-mic-btn" onclick="onVoiceBtnClick(event, 'detailMemoContent', false)">🎤 语音</button>
             </div>
             <button type="button" onclick="cancelDetailModalEdit()">取消</button>
-            <button type="button" id="detailModalSaveBtn" class="duodo-btn" onclick="saveDetailModalEdit(this)">💾 保存备忘</button>
+            <button type="button" id="detailModalSaveBtn" class="duodo-btn" onclick="saveDetailModalEdit(this)">💾 保存便签</button>
           `;
         }
       }
@@ -15150,7 +16131,7 @@ void main() {
         const content = (document.getElementById('detailMemoContent')?.value || '').trim();
         const mediaIds = (_pendingMediaDrafts.memoDetail || []).map(m => m.media_id);
         if (!content && !title && !mediaIds.length && !(_existingEditMedia.memoDetail || []).length) {
-          return showToast('请输入备忘内容、标题或附加图片');
+          return showToast('请输入便签内容、标题或附加图片');
         }
         await withBtnBusy(btn, '⏳ 保存中', async () => {
           const res = await apiPost('/api/memos/save', {
@@ -15183,7 +16164,7 @@ void main() {
           if (_detailModalState) _detailModalState.editing = false;
           renderMemosStream();
           renderNoteDetailModal();
-          showToast(extractMemory ? '✅ 备忘已保存，后台静默提炼长期偏好与事实' : '✅ 备忘录已保存');
+          showToast(extractMemory ? '✅ 便签已保存，后台静默提炼长期偏好与事实' : '✅ 便签已保存');
         });
       } else {
         const entry = _cachedJournalsById[noteId];
@@ -15571,11 +16552,11 @@ void main() {
 
     // ---------------- Client-Side Image Compression (150~300KB + Thumb) & Media Gallery ----------------
     let _activeImageTarget = 'notes';
-    const _pendingMediaDrafts = { quick: [], notes: [], journal: [], memoInline: [], journalInline: [], memoDetail: [], journalDetail: [] };
+    const _pendingMediaDrafts = { quick: [], notes: [], journal: [], memoInline: [], journalInline: [], memoDetail: [], journalDetail: [], appleNote: [] };
     const _mediaCacheById = {};
 
     function normalizeMediaBucket(targetKey) {
-      return ['quick', 'notes', 'journal', 'memoInline', 'journalInline', 'memoDetail', 'journalDetail'].includes(targetKey) ? targetKey : 'notes';
+      return ['quick', 'notes', 'journal', 'memoInline', 'journalInline', 'memoDetail', 'journalDetail', 'appleNote'].includes(targetKey) ? targetKey : 'notes';
     }
 
     function renderMediaGridHtml(mediaList) {
@@ -15850,6 +16831,7 @@ void main() {
             } else if (res.media) {
               _pendingMediaDrafts[bucket].push(res.media);
               renderPendingMediaDrafts(bucket);
+              if (bucket === 'appleNote') markAppleNoteDirty();
               uploadedOk += 1;
             }
           } catch (err) {
@@ -15899,6 +16881,9 @@ void main() {
           stripMedia(_journalOverviewCache.current_entry);
         }
         if (bucket === 'journal' || bucket === 'journalDetail') renderJournalTimeline();
+      } else if (bucket === 'appleNote') {
+        Object.values(_appleNotesById).forEach(stripMedia);
+        renderAppleNotesList();
       }
       showToast('🗑️ 已删除附图');
     }
@@ -15927,6 +16912,7 @@ void main() {
           memoDetail: 'detailMemoMediaGrid',
           journalDetail: 'detailJournalMediaGrid',
           notes: 'notesMediaDraftGrid',
+          appleNote: 'appleNoteMediaDraftGrid',
         };
         const savedList = _existingEditMedia[bucket] || [];
         const gridId = gridMap[bucket] || 'notesMediaDraftGrid';
@@ -16425,11 +17411,13 @@ void main() {
 
     function isAnyEditorModalOpen() {
       if (_imagePickerActive || _imageUploadInFlight) return true;
-      if (_inlineEditMemoId || _inlineEditJournalId) return true;
+      if (_inlineEditMemoId || _inlineEditJournalId || _appleNoteDirty) return true;
       const ids = [
         'taskSheetModal',
         'detailModal',
         'noteDetailModal',
+        'appleFolderModal',
+        'appleLockModal',
         'mediaLightboxModal',
         'confirmDialogModal',
         'askFloatPanel',

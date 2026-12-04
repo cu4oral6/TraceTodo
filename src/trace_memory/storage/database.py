@@ -132,8 +132,24 @@ CREATE TABLE IF NOT EXISTS raw_notes (
     tags_json TEXT NOT NULL DEFAULT '[]',
     mood TEXT NOT NULL DEFAULT '',
     journal_date TEXT NOT NULL DEFAULT '',
-    extract_memory INTEGER NOT NULL DEFAULT 1
+    extract_memory INTEGER NOT NULL DEFAULT 1,
+    folder_id TEXT NOT NULL DEFAULT '',
+    is_locked INTEGER NOT NULL DEFAULT 0,
+    trashed_at TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS apple_note_folders (
+    folder_id TEXT PRIMARY KEY,
+    space_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '📁',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_apple_note_folders_space
+    ON apple_note_folders(space_id, sort_order ASC, created_at ASC);
 
 CREATE INDEX IF NOT EXISTS idx_raw_notes_space_time
     ON raw_notes(space_id, is_forgotten, created_at DESC);
@@ -499,6 +515,9 @@ class Database:
             ("mood", "ALTER TABLE raw_notes ADD COLUMN mood TEXT NOT NULL DEFAULT ''"),
             ("journal_date", "ALTER TABLE raw_notes ADD COLUMN journal_date TEXT NOT NULL DEFAULT ''"),
             ("extract_memory", "ALTER TABLE raw_notes ADD COLUMN extract_memory INTEGER NOT NULL DEFAULT 1"),
+            ("folder_id", "ALTER TABLE raw_notes ADD COLUMN folder_id TEXT NOT NULL DEFAULT ''"),
+            ("is_locked", "ALTER TABLE raw_notes ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0"),
+            ("trashed_at", "ALTER TABLE raw_notes ADD COLUMN trashed_at TEXT NOT NULL DEFAULT ''"),
         ]
         for col_name, ddl in migrations:
             if col_name not in existing_cols:
@@ -548,6 +567,12 @@ class Database:
             """
             CREATE INDEX IF NOT EXISTS idx_raw_notes_journal_date
                 ON raw_notes(space_id, is_forgotten, note_kind, journal_date DESC)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_raw_notes_apple_folder
+                ON raw_notes(space_id, is_forgotten, note_kind, trashed_at, folder_id, pinned DESC, updated_at DESC)
             """
         )
 

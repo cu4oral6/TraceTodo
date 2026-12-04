@@ -466,6 +466,7 @@ class ApiDispatcher:
             "default_space": self.container.config.default_space,
             "vector_backend": self.container.vector_store.backend_name,
             "llm_provider": self.container.llm.provider_name,
+            "llm_model": self.container.config.llm_model,
             "vision_model": self.container.config.vision_model,
             "auth_required": bool(self.container.config.auth_required),
             "allow_registration": bool(cfg_settings["allow_registration"]),

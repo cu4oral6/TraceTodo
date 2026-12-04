@@ -112,12 +112,16 @@ class AppContainer:
         relation_repo = RelationRepository(db, memory_repo)
         trace_repo = TraceRepository(db)
 
+        emb_api_key = cfg.embedding_api_key or cfg.openai_api_key
+        emb_base_url = cfg.embedding_base_url or cfg.openai_base_url
         if embedder_override is not None:
             embedder = embedder_override
-        elif cfg.llm_provider == "openai" and cfg.openai_api_key:
+        elif cfg.embedding_provider == "hash":
+            embedder = SemanticHashEmbedder(dimension=cfg.embedding_dim)
+        elif (cfg.embedding_provider == "openai" or cfg.llm_provider == "openai") and emb_api_key:
             embedder = OpenAICompatEmbedder(
-                base_url=cfg.openai_base_url,
-                api_key=cfg.openai_api_key,
+                base_url=emb_base_url,
+                api_key=emb_api_key,
                 model=cfg.embedding_model,
                 dimension=cfg.embedding_dim,
                 timeout_seconds=cfg.llm_timeout_seconds,
@@ -135,6 +139,7 @@ class AppContainer:
                 timeout_seconds=cfg.llm_timeout_seconds,
                 api_keys=cfg.openai_api_keys,
                 key_cooldown_seconds=cfg.llm_key_cooldown_seconds,
+                temperature=cfg.llm_temperature,
             )
         else:
             llm = DeterministicLLMProvider()
@@ -157,8 +162,6 @@ class AppContainer:
             if (
                 embedder_override is None
                 and isinstance(embedder, SemanticHashEmbedder)
-                and cfg.llm_provider == "openai"
-                and not cfg.openai_api_key
                 and "TRACE_MEMORY_VECTOR_ONLY_MIN_SCORE" not in os.environ
             )
             else cfg.vector_only_min_score

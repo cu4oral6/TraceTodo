@@ -1020,9 +1020,25 @@ struct ThemeAndModulesSettingsSections: View {
                                 .stroke(isSel ? theme.primaryColor : Color.primary.opacity(0.10), lineWidth: isSel ? 2 : 1)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppleTactilePressButtonStyle())
                 }
             }
         }
+    }
+}
+
+/// Immediate pointer-down tactile feedback matching Apple's HIG Buttons & Fluid Interfaces.
+struct AppleTactilePressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var pressedScale: CGFloat = 0.97
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? pressedScale : 1.0))
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(
+                reduceMotion ? .linear(duration: 0.08) : .spring(response: 0.24, dampingFraction: 0.92),
+                value: configuration.isPressed
+            )
     }
 }

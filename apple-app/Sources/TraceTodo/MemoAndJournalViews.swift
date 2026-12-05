@@ -1740,7 +1740,7 @@ struct AppleNotesStudioView: View {
                 .foregroundStyle(active ? Color.white : .primary)
                 .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AppleTactilePressButtonStyle())
     }
 
     private var searchAndActionsBar: some View {
@@ -1769,6 +1769,45 @@ struct AppleNotesStudioView: View {
         }
     }
 
+    private func appleNoteCardRow(_ n: AppleNoteItemModel) -> some View {
+        let active = editingNoteId == n.noteId
+        let titleText = (n.pinned == true ? "📌 " : "") + (n.isLocked == true ? "🔒 " : "") + (n.displayTitle ?? "新建备忘录")
+        return Button {
+            loadNoteIntoEditor(n)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(titleText)
+                    .font(.subheadline.bold())
+                    .lineLimit(1)
+                Text(n.snippet ?? "")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                HStack {
+                    Text(n.folderName ?? "默认备忘录")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if let chk = n.checklistStats, chk.total > 0 {
+                        Text("☑ \(chk.done)/\(chk.total)")
+                            .font(.caption2.bold().monospacedDigit())
+                            .foregroundStyle(amberAccent)
+                    }
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(active ? amberAccent.opacity(0.14) : Color.primary.opacity(0.04))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(active ? amberAccent : Color.primary.opacity(0.08), lineWidth: active ? 1.5 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.985))
+    }
+
     @ViewBuilder
     private var notesAndEditorBody: some View {
         let notes = workspace?.notes ?? []
@@ -1776,6 +1815,29 @@ struct AppleNotesStudioView: View {
             ProgressView("正在加载备忘录...")
                 .frame(maxWidth: .infinity, minHeight: 140)
         } else {
+            #if os(macOS)
+            HStack(alignment: .top, spacing: 14) {
+                if notes.isEmpty {
+                    ContentUnavailableView("暂无备忘录", systemImage: "folder", description: Text("点击「＋ 新建备忘录」或在顶部输入「放到备忘录：…」"))
+                        .frame(width: 245)
+                        .padding(.vertical, 10)
+                } else {
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVStack(spacing: 8) {
+                            ForEach(notes) { n in
+                                appleNoteCardRow(n)
+                            }
+                        }
+                        .padding(2)
+                    }
+                    .frame(width: 245)
+                    .frame(minHeight: 360, maxHeight: 540)
+                }
+
+                editorCard
+                    .frame(maxWidth: .infinity)
+            }
+            #else
             VStack(alignment: .leading, spacing: 12) {
                 if notes.isEmpty {
                     ContentUnavailableView("暂无备忘录", systemImage: "folder", description: Text("点击「＋ 新建备忘录」或在顶部输入「放到备忘录：…」"))
@@ -1784,38 +1846,8 @@ struct AppleNotesStudioView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(notes) { n in
-                                let active = editingNoteId == n.noteId
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text((n.pinned == true ? "📌 " : "") + (n.isLocked == true ? "🔒 " : "") + (n.displayTitle ?? "新建备忘录"))
-                                        .font(.subheadline.bold())
-                                        .lineLimit(1)
-                                    Text(n.snippet ?? "")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                    HStack {
-                                        Text(n.folderName ?? "默认备忘录")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                        Spacer()
-                                        if let chk = n.checklistStats, chk.total > 0 {
-                                            Text("☑ \(chk.done)/\(chk.total)")
-                                                .font(.caption2.bold())
-                                                .foregroundStyle(amberAccent)
-                                        }
-                                    }
-                                }
-                                .padding(10)
-                                .frame(width: 210, alignment: .leading)
-                                .background(active ? amberAccent.opacity(0.14) : Color.primary.opacity(0.04))
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(active ? amberAccent : Color.primary.opacity(0.08), lineWidth: active ? 1.5 : 1)
-                                )
-                                .onTapGesture {
-                                    loadNoteIntoEditor(n)
-                                }
+                                appleNoteCardRow(n)
+                                    .frame(width: 210)
                             }
                         }
                     }
@@ -1823,6 +1855,7 @@ struct AppleNotesStudioView: View {
 
                 editorCard
             }
+            #endif
         }
     }
 

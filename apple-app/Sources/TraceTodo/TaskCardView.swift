@@ -31,7 +31,7 @@ struct TaskCardView: View {
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(task.payload.isDone ? .green : theme.accentColor)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.90))
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(task.title)
@@ -53,7 +53,7 @@ struct TaskCardView: View {
                     }
 
                     Text("\(qKind.shortCode) · \(Int(task.payload.priorityScore))")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(qKind.tintColor.opacity(0.14))
@@ -70,7 +70,7 @@ struct TaskCardView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Label("清单 \(doneCount)/\(subs.count)", systemImage: "checklist")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(.secondary)
                             Spacer()
                         }
@@ -81,6 +81,7 @@ struct TaskCardView: View {
                                 Capsule()
                                     .fill(LinearGradient(colors: [.purple, .pink], startPoint: .leading, endPoint: .trailing))
                                     .frame(width: geo.size.width * ratio)
+                                    .animation(.spring(response: 0.34, dampingFraction: 1.0), value: ratio)
                             }
                         }
                         .frame(height: 5)
@@ -100,7 +101,7 @@ struct TaskCardView: View {
                                         .lineLimit(1)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.98))
                         }
                     }
                     .padding(8)
@@ -167,8 +168,9 @@ struct TaskCardView: View {
                             Image(systemName: "timer")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.purple)
+                                .frame(width: 28, height: 28)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.90))
                         .help("进入沉浸专注锁屏")
                     } else {
                         Button {
@@ -182,7 +184,7 @@ struct TaskCardView: View {
                                 .foregroundStyle(store.activeTheme.primaryColor)
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle())
                         .help("将此已完成任务恢复为未完成待办")
                     }
 

@@ -68,6 +68,10 @@
       --q3-bg: #fffbeb; --q3-border: #fcd34d; --q3-badge: #d97706;
       --q4-bg: #f8fafc; --q4-border: #cbd5e1; --q4-badge: #475569;
       --radius: 14px;
+      --spring-ui: cubic-bezier(0.22, 1, 0.36, 1);
+      --spring-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+      --ease-press: cubic-bezier(0.2, 0, 0, 1);
+      --glass-blur: blur(22px) saturate(180%);
       --mc-lavender: #ede5ff; --mc-lavender-acc: #8b5cf6;
       --mc-pink: #ffe2ec;     --mc-pink-acc: #ec4899;
       --mc-sky: #bceaff;      --mc-sky-acc: #0ea5e9;
@@ -332,14 +336,21 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-optical-sizing: auto;
+      -webkit-tap-highlight-color: transparent;
       transition: background 0.2s ease, color 0.2s ease;
     }
     header {
-      background: var(--header-bg);
+      background: color-mix(in srgb, var(--surface) 76%, transparent);
+      background-image: linear-gradient(90deg, color-mix(in srgb, var(--surface) 78%, transparent) 0%, color-mix(in srgb, var(--primary-soft) 28%, transparent) 100%);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
       color: var(--text);
       padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
       display: grid;
@@ -347,11 +358,16 @@
       grid-template-areas: "brand composer actions account";
       align-items: center;
       column-gap: 14px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
       position: sticky;
       top: 0;
       z-index: 35;
       overflow: hidden;
+      transition: box-shadow 0.24s var(--spring-ui), border-color 0.24s var(--spring-ui);
+    }
+    header.is-scrolled {
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+      border-bottom-color: color-mix(in srgb, var(--border) 92%, transparent);
     }
     .header-theme-art {
       position: absolute;
@@ -377,7 +393,7 @@
       filter: drop-shadow(0 3px 8px rgba(15, 45, 55, 0.24));
     }
     .brand-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 22.4%; display: block; }
-    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; color: var(--heading); }
+    .brand h1 { font-size: 16.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--heading); }
     .pill {
       font-size: 11.5px;
       padding: 3px 10px;
@@ -525,11 +541,18 @@
       background: var(--surface);
       color: var(--text);
       font-weight: 500;
-      transition: all 0.15s ease;
+      transition: transform 180ms var(--spring-ui), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 180ms var(--spring-ui), filter 150ms ease;
       touch-action: manipulation;
     }
     button:disabled { opacity: 0.62; cursor: wait; }
     :where(button):hover { border-color: var(--primary); background: var(--surface-alt); color: var(--heading); }
+    :where(button):not(:disabled):active,
+    .top-actions > a.top-action-link:active,
+    .header-account:active {
+      transform: scale(0.97);
+      transition-duration: 80ms;
+      transition-timing-function: var(--ease-press);
+    }
     button.primary { background: var(--primary-fill, var(--primary)); color: #fff; border-color: var(--primary-fill, var(--primary)); }
     button.primary:hover { background: var(--primary-fill-hover, var(--primary-hover)); color: #fff; border-color: var(--primary-fill-hover, var(--primary-hover)); }
     button.duodo-btn {
@@ -573,11 +596,13 @@
       width: 102px;
       flex-shrink: 0;
       margin: 16px 0 16px 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: color-mix(in srgb, var(--surface) 80%, transparent);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+      border-radius: 16px;
       padding: 12px 6px;
-      box-shadow: 0 6px 22px rgba(15,23,42,0.05);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 26px rgba(15, 23, 42, 0.06);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -618,8 +643,9 @@
       border-radius: 999px;
       display: flex; align-items: center; justify-content: center;
       font-size: 16px;
-      transition: all 0.15s ease;
+      transition: transform 180ms var(--spring-ui), background-color 180ms ease, color 180ms ease;
     }
+    .tab-btn:active .tab-ico { transform: scale(0.91); transition-duration: 80ms; }
     .tab-btn.active { background: var(--rail-active-bg); color: var(--heading); }
     .tab-btn.active .tab-ico { background: var(--rail-active-ico); color: #ffffff; }
     .rail-tip-box {
@@ -706,7 +732,7 @@
       }
       .rail-tip-box { display: none; }
       .tabs { flex-direction: row; justify-content: space-around; }
-      .tab-btn { font-size: 10.5px; padding: 4px; gap: 2px; flex: 1; min-width: 0; }
+      .tab-btn { font-size: 10.5px; padding: 5px 4px; min-height: 46px; gap: 2px; flex: 1; min-width: 0; justify-content: center; }
       .tab-btn .tab-ico { width: 26px; height: 26px; font-size: 14px; }
       .toast { top: calc(var(--header-h, 60px) + 8px); max-width: calc(100vw - 24px); }
     }
@@ -721,9 +747,9 @@
     }
     .summary-header .duodo-btn { flex-shrink: 0; }
     .summary-title {
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 2.2px;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
       color: var(--heading);
     }
     .kpi-grid {
@@ -751,7 +777,7 @@
     .hero-kpi.teal   { background: linear-gradient(135deg, #0ecfa8 0%, #16a6df 100%); box-shadow: 0 6px 16px rgba(16,185,176,0.22); }
     .hero-kpi.violet { background: linear-gradient(135deg, #ec46c7 0%, #7a5af8 100%); box-shadow: 0 6px 16px rgba(168,75,246,0.22); }
     .hero-kpi .label { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; opacity: 0.92; }
-    .hero-kpi .val { font-size: 22px; font-weight: 700; line-height: 1.15; }
+    .hero-kpi .val { font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
     .hero-kpi .sub { font-size: 11px; opacity: 0.92; display: flex; gap: 8px; flex-wrap: wrap; }
     .hero-kpi .watermark {
       position: absolute;
@@ -857,7 +883,7 @@
       padding: 12px 16px;
     }
     .kpi-card .label { font-size: 12px; color: var(--muted); }
-    .kpi-card .val { font-size: 24px; font-weight: 700; margin-top: 2px; }
+    .kpi-card .val { font-size: 24px; font-weight: 700; margin-top: 2px; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 
     .diag-box {
       background: linear-gradient(135deg, #f3e8ff 0%, #eef2ff 50%, #f8fafc 100%);
@@ -1035,11 +1061,20 @@
     pre.answer-box { white-space: pre-wrap; }
 
     /* DuoDo Bottom-Sheet / Modal */
+    @keyframes appleModalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes appleSheetUp {
+      from { opacity: 0.72; transform: translate3d(0, 36px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15,23,42,0.52);
-      backdrop-filter: blur(4px);
+      background: rgba(15,23,42,0.46);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -1047,9 +1082,32 @@
       z-index: 60;
     }
     .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open > .modal,
+    .modal-backdrop.open > .duodo-sheet,
+    .modal-backdrop.open > .auth-sheet {
+      animation: appleModalIn 0.26s var(--spring-ui) both;
+      will-change: transform, opacity;
+    }
     @media (max-width: 640px) {
       .modal-backdrop { align-items: flex-end; padding: 0; }
-      .duodo-sheet { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; max-height: 92vh !important; }
+      .modal-backdrop.open > .modal,
+      .modal-backdrop.open > .duodo-sheet {
+        animation: appleSheetUp 0.34s var(--spring-sheet) both;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        max-height: 92vh !important;
+      }
+      .modal-backdrop.open > .modal::before,
+      .modal-backdrop.open > .duodo-sheet::before {
+        content: "";
+        display: block;
+        width: 36px;
+        height: 5px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--muted) 38%, transparent);
+        margin: -4px auto 4px;
+        flex-shrink: 0;
+      }
     }
     .modal {
       background: var(--surface);
@@ -1251,8 +1309,10 @@
       top: calc(var(--header-h, 60px) + 12px);
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       color: #fff;
       padding: 9px 16px;
       border-radius: 999px;
@@ -1261,7 +1321,7 @@
       align-items: center;
       gap: 10px;
       z-index: 260;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.26);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
       max-width: min(560px, calc(100vw - 32px));
       overflow-wrap: anywhere;
     }
@@ -1947,7 +2007,7 @@
     /* Anti-Bloat Converged Segmented Switchers, Theme Gallery, Toggles & Calendar */
     .seg-pill-bar {
       display: inline-flex;
-      background: var(--surface-alt);
+      background: color-mix(in srgb, var(--surface-alt) 88%, var(--border) 12%);
       border: 1px solid var(--border);
       border-radius: 11px;
       padding: 3px;
@@ -1962,7 +2022,7 @@
       font-weight: 600;
       padding: 6px 13px;
       border-radius: 8px;
-      transition: all 0.15s ease;
+      transition: transform 90ms var(--ease-press), background 0.22s var(--spring-ui), color 0.18s ease, box-shadow 0.22s var(--spring-ui);
     }
     .seg-pill-btn:hover { color: var(--heading); background: transparent; border-color: transparent; }
     .seg-pill-btn.active {
@@ -2910,22 +2970,23 @@
       align-items: center;
     }
     .an-note-row {
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
       border-radius: 10px;
       padding: 9px 10px;
       cursor: pointer;
       background: var(--surface);
       display: grid;
       gap: 4px;
-      transition: border-color 0.14s ease, background 0.14s ease;
+      transition: transform 90ms var(--ease-press), border-color 0.16s var(--spring-ui), background 0.16s ease, box-shadow 0.18s var(--spring-ui);
     }
     .an-note-row:hover { border-color: rgba(245, 158, 11, 0.55); }
+    .an-note-row:active { transform: scale(0.985); }
     .an-note-row.active {
       background: color-mix(in srgb, #f59e0b 14%, var(--surface));
       border-color: #d97706;
       box-shadow: 0 3px 10px rgba(217, 119, 6, 0.12);
     }
-    .an-note-title { font-size: 13.5px; font-weight: 750; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .an-note-title { font-size: 13.5px; font-weight: 750; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
     .an-note-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); min-width: 0; }
     .an-note-snip { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .an-editor-pane {
@@ -2936,13 +2997,15 @@
     }
     .an-editor-topbar {
       padding: 9px 14px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      background: var(--surface-alt);
+      background: color-mix(in srgb, var(--surface-alt) 82%, transparent);
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
     }
     .an-editor-body {
       flex: 1;
@@ -2957,6 +3020,7 @@
       background: transparent !important;
       font-size: 20px !important;
       font-weight: 800 !important;
+      letter-spacing: -0.02em !important;
       color: var(--heading) !important;
       padding: 2px 0 !important;
       box-shadow: none !important;
@@ -3203,7 +3267,7 @@
       box-shadow: 0 4px 14px rgba(15,23,42,0.04);
     }
     .focus-stat-box .f-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .focus-stat-box .f-val { font-size: 26px; font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; }
+    .focus-stat-box .f-val { font-size: 26px; font-weight: 800; color: var(--heading); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
     .focus-stat-box .f-sub { font-size: 11px; color: var(--muted); }
     .focus-hist-item {
       display: flex;
@@ -3846,6 +3910,43 @@
       .ambient-scene-layer img, .focus-overlay.glow-on .focus-dial { animation: none; }
       .ambient-scene-layer img, .focus-scene-layer img, .focus-dial-progress { transition: none; }
       .ambient-scene-layer canvas, .focus-scene-layer canvas { display: none; }
+      .panel.active,
+      .modal-backdrop.open > .modal,
+      .modal-backdrop.open > .duodo-sheet,
+      .modal-backdrop.open > .auth-sheet {
+        animation: none !important;
+      }
+      :where(button):active,
+      .top-actions > a.top-action-link:active,
+      .header-account:active,
+      .tab-btn:active .tab-ico,
+      .an-note-row:active {
+        transform: none !important;
+      }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      header,
+      .left-rail,
+      .toast,
+      .modal-backdrop,
+      .ask-float-panel,
+      .an-editor-topbar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      header, .left-rail, .an-editor-topbar {
+        background: var(--surface) !important;
+        background-image: none !important;
+      }
+      .toast { background: rgba(15, 23, 42, 0.98) !important; }
+      .modal-backdrop { background: rgba(15, 23, 42, 0.72) !important; }
+    }
+    @media (prefers-contrast: more) {
+      :root { --border: #94a3b8; }
+      :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+      header, .left-rail, .modal, .duodo-sheet, .task-card, .mem-card {
+        border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+      }
     }
     body:not(.scene-motion) .ambient-scene-layer img { animation: none; }
   </style>
@@ -6209,13 +6310,13 @@
       if (res.next_task) {
         const nextId = res.next_task.memory_id || '';
         showToast(`✅ 本期已完成，已自动生成下一周期 (${res.next_task.payload?.due_at?.slice(0,10) || ''})`, '', {
-          actionLabel: '↩ 撤销恢复',
+          actionLabel: '↩ 撤销',
           durationMs: 8000,
           onAction: () => transitionTask(memId, 'reopen_task', null, nextId ? { undo_next_task_id: nextId } : null),
         });
       } else if (action === 'complete_task') {
         showToast(`✅ 已完成「${shortTitle}」`, '', {
-          actionLabel: '↩ 撤销恢复',
+          actionLabel: '↩ 撤销',
           durationMs: 8000,
           onAction: () => transitionTask(memId, 'reopen_task', null),
         });
@@ -6223,7 +6324,7 @@
         showToast(`↩️ 已恢复待办「${shortTitle}」`);
       } else if (action === 'cancel_task') {
         showToast(`✕ 已取消「${shortTitle}」`, '', {
-          actionLabel: '↩ 撤销恢复',
+          actionLabel: '↩ 撤销',
           durationMs: 8000,
           onAction: () => transitionTask(memId, 'reopen_task', null),
         });
@@ -15641,14 +15742,22 @@ void main() {
 
     async function trashCurrentAppleNote() {
       if (!_appleSelectedNoteId) return renderAppleEmptyOrDraftEditor();
+      const trashedId = _appleSelectedNoteId;
       const res = await apiPost('/api/apple-notes/trash', {
         action: 'trash',
-        note_id: _appleSelectedNoteId,
+        note_id: trashedId,
       });
       if (res.error) return showToast(`删除失败: ${res.error}`, 'error');
       _appleSelectedNoteId = '';
       _appleNoteDirty = false;
-      showToast('🗑️ 已移入「最近删除」');
+      showToast('🗑️ 已移入「最近删除」', '', {
+        actionLabel: '↩ 撤销',
+        durationMs: 6000,
+        onAction: async () => {
+          await apiPost('/api/apple-notes/trash', { action: 'restore', note_id: trashedId });
+          await loadAppleNotesView({ selectNoteId: trashedId });
+        },
+      });
       await loadAppleNotesView();
     }
 
@@ -17521,9 +17630,122 @@ void main() {
       }
     }
 
+    function initAppleFluidInteractions() {
+      const hdr = document.querySelector('header');
+      if (hdr) {
+        let scrollRaf = 0;
+        const syncScrollChrome = () => {
+          scrollRaf = 0;
+          hdr.classList.toggle('is-scrolled', window.scrollY > 6);
+        };
+        window.addEventListener('scroll', () => {
+          if (!scrollRaf) scrollRaf = requestAnimationFrame(syncScrollChrome);
+        }, { passive: true });
+        syncScrollChrome();
+      }
+
+      const closeByBackdropId = {
+        detailModal: closeModal,
+        noteDetailModal: closeNoteDetailModal,
+        prefsModal: closePrefsModal,
+        authModal: () => { if (!authLockOpen) closeAuthModal(); },
+        confirmDialogModal: () => resolveConfirmModal(false),
+      };
+      let dragState = null;
+      document.addEventListener('pointerdown', (e) => {
+        if (window.innerWidth > 640 || e.button !== 0) return;
+        const backdrop = e.target && e.target.closest ? e.target.closest('.modal-backdrop.open') : null;
+        if (!backdrop || !closeByBackdropId[backdrop.id]) return;
+        if (backdrop.id === 'authModal' && authLockOpen) return;
+        const sheet = backdrop.querySelector('.duodo-sheet, .modal');
+        if (!sheet || !sheet.contains(e.target)) return;
+        if (sheet.scrollTop > 2) return;
+        if (e.target.closest('input, textarea, select, button, a, label')) return;
+        const rect = sheet.getBoundingClientRect();
+        if (e.clientY - rect.top > 68) return;
+        dragState = {
+          backdrop,
+          sheet,
+          pointerId: e.pointerId,
+          startY: e.clientY,
+          dy: 0,
+          active: false,
+          samples: [{ y: e.clientY, t: performance.now() }],
+        };
+        try { sheet.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      document.addEventListener('pointermove', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const rawDy = e.clientY - dragState.startY;
+        if (!dragState.active) {
+          if (Math.abs(rawDy) < 10) return;
+          if (rawDy < 0 && dragState.sheet.scrollTop > 0) {
+            dragState = null;
+            return;
+          }
+          dragState.active = true;
+          dragState.sheet.style.transition = 'none';
+          dragState.sheet.style.animation = 'none';
+        }
+        const now = performance.now();
+        dragState.samples.push({ y: e.clientY, t: now });
+        if (dragState.samples.length > 5) dragState.samples.shift();
+        // Progressive rubber-band resistance upward; 1:1 tracking downward
+        const dy = rawDy < 0 ? -Math.log1p(-rawDy * 0.06) * 8 : rawDy;
+        dragState.dy = dy;
+        dragState.sheet.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+      });
+      const finishSheetDrag = (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const st = dragState;
+        dragState = null;
+        try { st.sheet.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (!st.active) return;
+        const first = st.samples[0] || { y: e.clientY, t: performance.now() };
+        const last = st.samples[st.samples.length - 1] || first;
+        const dt = Math.max(8, last.t - first.t);
+        const velocity = ((last.y - first.y) / dt) * 1000;
+        const projected = st.dy + ((velocity / 1000) * 0.998) / (1 - 0.998);
+        const h = Math.max(240, st.sheet.getBoundingClientRect().height || 400);
+        const shouldDismiss = st.dy > 32 && projected > Math.min(h * 0.38, 180);
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (shouldDismiss) {
+          const closeFn = closeByBackdropId[st.backdrop.id];
+          if (reduced) {
+            st.sheet.style.transform = '';
+            st.sheet.style.transition = '';
+            st.sheet.style.animation = '';
+            if (closeFn) closeFn();
+            return;
+          }
+          st.sheet.style.transition = 'transform 220ms var(--spring-sheet), opacity 180ms ease';
+          st.sheet.style.transform = `translate3d(0, ${Math.round(h + 24)}px, 0)`;
+          st.sheet.style.opacity = '0.2';
+          setTimeout(() => {
+            st.sheet.style.transform = '';
+            st.sheet.style.opacity = '';
+            st.sheet.style.transition = '';
+            st.sheet.style.animation = '';
+            if (closeFn) closeFn();
+          }, 210);
+        } else {
+          st.sheet.style.transition = reduced ? 'none' : 'transform 280ms var(--spring-sheet)';
+          st.sheet.style.transform = 'translate3d(0, 0, 0)';
+          setTimeout(() => {
+            st.sheet.style.transform = '';
+            st.sheet.style.transition = '';
+            st.sheet.style.animation = '';
+          }, reduced ? 0 : 290);
+        }
+      };
+      document.addEventListener('pointerup', finishSheetDrag);
+      document.addEventListener('pointercancel', finishSheetDrag);
+    }
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+    initAppleFluidInteractions();
     refreshNotifButtonUI();
     syncAskFabVisibility();
     window.addEventListener('online', () => { reloadAll().then(() => ensureSyncEventStream()); checkRemoteSyncState(false); });

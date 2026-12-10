@@ -19,10 +19,15 @@ from trace_memory.domain.notes import (
     RawNote,
     beijing_now,
     extract_beijing_time_range,
+    new_id,
     to_beijing,
 )
 from trace_memory.domain.proposals import RelationSpec
 from trace_memory.domain.relations import extract_relations_from_markdown, slugify_permalink
+from trace_memory.domain.directives import (
+    merge_standalone_split_clauses,
+    parse_subtask_split_directive,
+)
 from trace_memory.llm.protocol import (
     AskSynthesis,
     DecomposeBatch,
@@ -333,6 +338,7 @@ class DeterministicLLMProvider:
             for c in re.split(r"[。！？\n；;]+", note_text)
             if c.strip() and not c.strip().startswith("- ")
         ]
+        clauses = merge_standalone_split_clauses(clauses)
         if not clauses and note_text.strip():
             clauses = [note_text.strip()]
 
@@ -475,7 +481,63 @@ class DeterministicLLMProvider:
                 )
                 continue
 
-            # 3. Check Task creation cues (including explicit time-range tasks)
+            # 3. Check Task creation cues (including explicit time-range tasks and subtask-split requests)
+            split_spec = parse_subtask_split_directive(clause)
+            eval_clause = split_spec.cleaned_text or clause
+            # If the user explicitly asked to split an existing task (e.g. "把「XX」拆分为多个子任务" or "把刚才的任务拆成子步骤"),
+            # match against active existing tasks first and emit an update candidate.
+            if split_spec.requested and existing_memories:
+                active_tasks = [
+                    m
+                    for m in existing_memories
+                    if m.memory_type == "task" and m.payload.get("task_status") != "done"
+                ]
+                target_hint = re.sub(r"[「」\"'《》]", "", eval_clause).strip()
+                target_hint = re.sub(r"^(?:把|将|给)?(?:刚才的|这个|那个|上述|上一个)?(?:待办|任务)?", "", target_hint).strip()
+                matched_existing: MemoryItem | None = None
+                if not target_hint and recent_notes and active_tasks:
+                    matched_existing = active_tasks[0]
+                elif target_hint:
+                    for m in active_tasks:
+                        m_clean = m.title.strip()
+                        if m_clean and (m_clean in target_hint or target_hint in m_clean):
+                            matched_existing = m
+                            break
+                if matched_existing is not None and (
+                    not target_hint or len(target_hint) <= len(matched_existing.title) + 6
+                ):
+                    if split_spec.explicit_steps:
+                        gen_subs = [
+                            {"id": new_id("sub"), "title": st, "done": False}
+                            for st in split_spec.explicit_steps[:50]
+                        ]
+                    else:
+                        ctx_mems = [
+                            m for m in (existing_memories or []) if m.memory_type in ("preference", "semantic")
+                        ][:6]
+                        decomp = self.decompose_task(matched_existing.title, matched_existing.summary, ctx_mems)
+                        gen_subs = [
+                            {"id": new_id("sub"), "title": s.title, "done": False}
+                            for s in decomp.subtasks
+                        ]
+                    candidates.append(
+                        ExtractedCandidate(
+                            memory_type="task",
+                            title=matched_existing.title,
+                            summary=matched_existing.summary,
+                            canonical_key=matched_existing.canonical_key,
+                            payload={"subtasks": gen_subs},
+                            mutation_hint="upsert",
+                            tags=("task",),
+                            relations=tuple(raw_relations),
+                            event_time=ev_time,
+                            quote=clause,
+                            relation="update",
+                            changed_fields=("subtasks",),
+                        )
+                    )
+                    continue
+
             task_cues = (
                 "待办",
                 "任务",
@@ -519,16 +581,16 @@ class DeterministicLLMProvider:
                 "开会",
             )
             ref_dt = parse_iso_datetime(default_event_time) or beijing_now()
-            time_range = extract_beijing_time_range(clause, ref_dt)
+            time_range = extract_beijing_time_range(eval_clause, ref_dt)
             range_action_cues = (
                 "写作业", "做作业", "写论文", "学习", "复习", "开会", "会议",
                 "运动", "跑步", "健身", "看书", "阅读", "部署", "发版", "测试",
                 "面试", "排练", "讨论", "我要", "准备", "编写", "处理", "去做",
             )
-            if any(k in clause for k in task_cues) or (
-                time_range is not None and any(k in clause for k in range_action_cues)
+            if any(k in eval_clause for k in task_cues) or (
+                time_range is not None and any(k in eval_clause for k in range_action_cues)
             ):
-                title, assignee, round_num = _clean_task_core_title(clause)
+                title, assignee, round_num = _clean_task_core_title(eval_clause)
                 start_at = ""
                 dur_min: int | None = None
                 is_all_day = True
@@ -548,11 +610,11 @@ class DeterministicLLMProvider:
                     if len(cleaned_range_title) >= 2:
                         title = cleaned_range_title
                 else:
-                    due_at = _infer_due_at(clause, default_event_time)
+                    due_at = _infer_due_at(eval_clause, default_event_time)
                     parsed_due = parse_iso_datetime(due_at) if due_at else None
                     if parsed_due is not None and not (parsed_due.hour == 23 and parsed_due.minute == 59):
                         is_all_day = False
-                imp, urg, p_reason = _score_task_importance_urgency(clause, due_at)
+                imp, urg, p_reason = _score_task_importance_urgency(eval_clause, due_at)
                 if assignee != "self":
                     imp = min(imp, 3)  # Delegated / other person's task
                 ckey = f"task:{assignee}:r{round_num}:{slugify_permalink('task', title)}"
@@ -572,11 +634,26 @@ class DeterministicLLMProvider:
                     task_payload["start_at"] = start_at
                 if dur_min is not None:
                     task_payload["duration_minutes"] = dur_min
+                if split_spec.requested:
+                    if split_spec.explicit_steps:
+                        task_payload["subtasks"] = [
+                            {"id": new_id("sub"), "title": st, "done": False}
+                            for st in split_spec.explicit_steps[:50]
+                        ]
+                    else:
+                        ctx_mems = [
+                            m for m in (existing_memories or []) if m.memory_type in ("preference", "semantic")
+                        ][:6]
+                        decomp = self.decompose_task(display_title, eval_clause, ctx_mems)
+                        task_payload["subtasks"] = [
+                            {"id": new_id("sub"), "title": s.title, "done": False}
+                            for s in decomp.subtasks
+                        ]
                 candidates.append(
                     ExtractedCandidate(
                         memory_type="task",
                         title=display_title,
-                        summary=clause,
+                        summary=eval_clause,
                         canonical_key=ckey,
                         payload=task_payload,
                         tags=("task",),
@@ -725,7 +802,7 @@ class DeterministicLLMProvider:
     ) -> AskSynthesis:
         if not memories and not notes and not graph_relations:
             return AskSynthesis(
-                answer="抱歉，在当前记忆库和原始记录中均未找到与您问题相关的可靠证据，无法作答（不编造未记录的信息）。",
+                answer="抱歉，在当前认知画像和原始记录中均未找到与您问题相关的可靠证据，无法作答（不编造未记录的信息）。",
                 cited_memory_ids=(),
                 cited_note_ids=(),
                 has_sufficient_evidence=False,

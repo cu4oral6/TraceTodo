@@ -35,6 +35,8 @@ enum AppSection: String, CaseIterable, Identifiable {
 struct MainContentView: View {
     @EnvironmentObject var store: TodoStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var selectedSection: AppSection = .tasks
     @State private var topCaptureText: String = ""
 
@@ -226,7 +228,7 @@ struct MainContentView: View {
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle())
 
                         if store.isModuleEnabled(.supervision) {
                             Button {
@@ -239,7 +241,7 @@ struct MainContentView: View {
                                     .background(Color.primary.opacity(0.06))
                                     .clipShape(Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(AppleTactilePressButtonStyle())
                         }
 
                         Button {
@@ -252,7 +254,7 @@ struct MainContentView: View {
                                 .background(Color.primary.opacity(0.06))
                                 .clipShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle())
 
                         // Overdue / Status Bell Indicator
                         ZStack(alignment: .topTrailing) {
@@ -263,21 +265,22 @@ struct MainContentView: View {
                                 Image(systemName: "bell")
                                     .font(.system(size: 16))
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 34, height: 34)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(AppleTactilePressButtonStyle())
                             .contentShape(Rectangle())
                             .help("刷新与查看逾期/顺延提醒")
 
                             let alertCnt = (store.matrix?.summaryCounts.overdue ?? 0) + store.q1Count
                             if alertCnt > 0 {
                                 Text("\(alertCnt)")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 4)
                                     .padding(.vertical, 1)
                                     .background(store.activeTheme.primaryColor)
                                     .clipShape(Capsule())
-                                    .offset(x: 6, y: -5)
+                                    .offset(x: 4, y: -3)
                             }
                         }
 
@@ -331,15 +334,24 @@ struct MainContentView: View {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: 14))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 34, height: 34)
                         }
-                        .frame(width: 30, height: 30)
                         .contentShape(Rectangle())
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle())
                     }
                     .padding(.horizontal, 18)
                 }
                 .frame(height: 58)
-                .background(store.cardSurfaceBackground)
+                .background {
+                    if reduceTransparency {
+                        store.cardSurfaceBackground
+                    } else {
+                        ZStack {
+                            Rectangle().fill(.ultraThinMaterial)
+                            store.cardSurfaceBackground.opacity(0.68)
+                        }
+                    }
+                }
                 .overlay(Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1), alignment: .bottom)
 
                 // Main 2-Column Body: Converged 5-Tab Left Rail + Full-Width Center Canvas
@@ -416,7 +428,7 @@ struct MainContentView: View {
                             .overlay(Capsule().stroke(store.activeTheme.accentColor.opacity(0.65), lineWidth: 1.2))
                             .shadow(color: Color.black.opacity(0.24), radius: 10, x: 0, y: 4)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(AppleTactilePressButtonStyle())
                         .help("点击重新进入全屏沉浸专注锁屏")
                     }
 
@@ -450,7 +462,7 @@ struct MainContentView: View {
                         .clipShape(Capsule())
                         .shadow(color: Color.black.opacity(0.22), radius: 12, x: 0, y: 5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppleTactilePressButtonStyle())
                     #if os(macOS)
                     .keyboardShortcut("k", modifiers: .command)
                     #endif
@@ -552,7 +564,9 @@ struct MainContentView: View {
             ForEach(visibleSections) { sec in
                 let isSel = selectedSection == sec
                 Button {
-                    selectedSection = sec
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 1.0)) {
+                        selectedSection = sec
+                    }
                 } label: {
                     VStack(spacing: 5) {
                         ZStack {
@@ -577,7 +591,7 @@ struct MainContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.94))
             }
 
             Spacer(minLength: 8)
@@ -619,13 +633,22 @@ struct MainContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AppleTactilePressButtonStyle(pressedScale: 0.94))
             .help(store.isAuthenticated ? "打开我的账号中心" : "点击登录或注册账号")
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 6)
         .frame(width: 96)
-        .background(store.cardSurfaceBackground)
+        .background {
+            if reduceTransparency {
+                store.cardSurfaceBackground
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial)
+                    store.cardSurfaceBackground.opacity(0.68)
+                }
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)

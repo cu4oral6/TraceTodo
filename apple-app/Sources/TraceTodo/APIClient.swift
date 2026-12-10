@@ -614,4 +614,55 @@ struct TraceMemoryAPIClient {
         )
         return try JSONDecoder().decode(JournalAISummaryResponse.self, from: data)
     }
+
+    // MARK: - Apple Notes Studio API
+
+    func fetchAppleNotesWorkspace(
+        folderId: String = "all",
+        query: String = "",
+        tag: String = "",
+        lockToken: String = ""
+    ) async throws -> AppleNotesWorkspaceResponse {
+        try await get(
+            "/api/apple-notes/workspace",
+            queryItems: [
+                URLQueryItem(name: "folder_id", value: folderId),
+                URLQueryItem(name: "q", value: query),
+                URLQueryItem(name: "tag", value: tag),
+                URLQueryItem(name: "lock_token", value: lockToken),
+                URLQueryItem(name: "limit", value: "150")
+            ]
+        )
+    }
+
+    func saveAppleNote(body: [String: Any]) async throws -> AppleNoteSaveResponse {
+        let data = try await postRaw("/api/apple-notes/save", body: body)
+        return try JSONDecoder().decode(AppleNoteSaveResponse.self, from: data)
+    }
+
+    func toggleAppleNotePin(noteId: String, pinned: Bool, lockToken: String = "") async throws {
+        try await postRaw("/api/apple-notes/pin", body: ["note_id": noteId, "pinned": pinned, "lock_token": lockToken])
+    }
+
+    func moveAppleNote(noteId: String, folderId: String, lockToken: String = "") async throws {
+        try await postRaw("/api/apple-notes/move", body: ["note_id": noteId, "folder_id": folderId, "lock_token": lockToken])
+    }
+
+    func trashActionAppleNote(action: String, noteId: String = "") async throws {
+        try await postRaw("/api/apple-notes/trash", body: ["action": action, "note_id": noteId])
+    }
+
+    func saveAppleFolder(folderId: String = "", name: String, icon: String = "📁") async throws -> AppleFolderSaveResponse {
+        let data = try await postRaw("/api/apple-notes/folder/save", body: ["folder_id": folderId, "name": name, "icon": icon])
+        return try JSONDecoder().decode(AppleFolderSaveResponse.self, from: data)
+    }
+
+    func deleteAppleFolder(folderId: String) async throws {
+        try await postRaw("/api/apple-notes/folder/delete", body: ["folder_id": folderId])
+    }
+
+    func manageAppleLock(body: [String: Any]) async throws -> AppleLockResponse {
+        let data = try await postRaw("/api/apple-notes/lock", body: body)
+        return try JSONDecoder().decode(AppleLockResponse.self, from: data)
+    }
 }

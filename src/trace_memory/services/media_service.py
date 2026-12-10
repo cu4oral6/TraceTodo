@@ -296,7 +296,7 @@ class MediaAttachmentService:
         mime = str(row["mime_type"] or "image/jpeg")
         tokens_used = 0
 
-        if self.config.llm_provider == "openai" and self.config.openai_api_key:
+        if self.config.llm_provider == "openai" and (self.config.vision_api_key or self.config.openai_api_key):
             try:
                 caption, ocr_text, tokens_used = self._call_remote_vlm(abs_file.read_bytes(), mime)
                 status = "completed"
@@ -349,7 +349,7 @@ class MediaAttachmentService:
         for r in rows:
             if str(r["vision_status"]) == "pending":
                 info, toks = self.analyze_single_media(space_id, str(r["media_id"]))
-                if self.config.llm_provider == "openai" and self.config.openai_api_key:
+                if self.config.llm_provider == "openai" and (self.config.vision_api_key or self.config.openai_api_key):
                     calls += 1
                 total_toks += toks
             else:
@@ -392,7 +392,8 @@ class MediaAttachmentService:
 
     def _call_remote_vlm(self, image_bytes: bytes, mime_type: str) -> tuple[str, str, int]:
         b64 = base64.b64encode(image_bytes).decode("ascii")
-        base = self.config.openai_base_url.rstrip("/")
+        base = (self.config.vision_base_url or self.config.openai_base_url).rstrip("/")
+        api_key = self.config.vision_api_key or self.config.openai_api_key
         model = (self.config.vision_model or "qwen3.8-omni-flash").strip()
         payload: dict[str, Any] = {
             "model": model,
@@ -422,7 +423,7 @@ class MediaAttachmentService:
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.config.openai_api_key}",
+                "Authorization": f"Bearer {api_key}",
             },
             method="POST",
         )

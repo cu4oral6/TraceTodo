@@ -402,6 +402,9 @@ class ChangeService:
                             mood=note.mood,
                             journal_date=note.journal_date,
                             extract_memory=note.extract_memory,
+                            folder_id=note.folder_id,
+                            is_locked=note.is_locked,
+                            trashed_at=note.trashed_at,
                         )
                         self.note_repo.save(redacted_note)
                         self.vector_lifecycle.sync_note(redacted_note)

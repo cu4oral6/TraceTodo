@@ -35,6 +35,9 @@ def _row_to_note(row: sqlite3.Row) -> RawNote:
         mood=str(row["mood"] or "") if "mood" in keys else "",
         journal_date=str(row["journal_date"] or "") if "journal_date" in keys else "",
         extract_memory=bool(row["extract_memory"]) if "extract_memory" in keys else True,
+        folder_id=str(row["folder_id"] or "") if "folder_id" in keys else "",
+        is_locked=bool(row["is_locked"]) if "is_locked" in keys else False,
+        trashed_at=str(row["trashed_at"] or "") if "trashed_at" in keys else "",
     )
 
 
@@ -94,8 +97,9 @@ class NoteRepository:
                     note_id, space_id, content, source_type, actor_id,
                     revision, is_forgotten, forgotten_spans_json,
                     event_time, created_at, updated_at,
-                    note_kind, title, pinned, tags_json, mood, journal_date, extract_memory
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    note_kind, title, pinned, tags_json, mood, journal_date, extract_memory,
+                    folder_id, is_locked, trashed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(note_id) DO UPDATE SET
                     content = excluded.content,
                     revision = excluded.revision,
@@ -109,7 +113,10 @@ class NoteRepository:
                     tags_json = excluded.tags_json,
                     mood = excluded.mood,
                     journal_date = excluded.journal_date,
-                    extract_memory = excluded.extract_memory
+                    extract_memory = excluded.extract_memory,
+                    folder_id = excluded.folder_id,
+                    is_locked = excluded.is_locked,
+                    trashed_at = excluded.trashed_at
                 WHERE raw_notes.space_id = excluded.space_id
                   AND raw_notes.revision <= excluded.revision
                 """,
@@ -132,6 +139,9 @@ class NoteRepository:
                     note.mood,
                     note.journal_date,
                     int(note.extract_memory),
+                    note.folder_id,
+                    int(note.is_locked),
+                    note.trashed_at,
                 ),
             )
             self._refresh_fts(conn, note)
@@ -139,14 +149,19 @@ class NoteRepository:
 
     def _refresh_fts(self, conn: sqlite3.Connection, note: RawNote) -> None:
         conn.execute("DELETE FROM notes_fts WHERE note_id = ?", (note.note_id,))
+        if note.is_forgotten or bool(note.trashed_at):
+            return
         visible = note.visible_content()
         title_vis = note.title
         tags_vis = " ".join(note.tags)
         for sp in sorted((s for s in note.forgotten_spans if s), key=len, reverse=True):
             title_vis = title_vis.replace(sp, "")
             tags_vis = tags_vis.replace(sp, "")
-        combined = " ".join(part for part in (title_vis, tags_vis, visible) if part).strip()
-        if not note.is_forgotten and combined:
+        if note.is_locked:
+            combined = title_vis.strip()
+        else:
+            combined = " ".join(part for part in (title_vis, tags_vis, visible) if part).strip()
+        if combined:
             conn.execute(
                 "INSERT INTO notes_fts (note_id, space_id, segmented_text) VALUES (?, ?, ?)",
                 (note.note_id, note.space_id, tokenize_for_fts(combined)),
@@ -178,7 +193,7 @@ class NoteRepository:
             )
         else:
             rows = self.db.query_all(
-                "SELECT * FROM raw_notes WHERE space_id = ? AND is_forgotten = 0 ORDER BY created_at DESC LIMIT ?",
+                "SELECT * FROM raw_notes WHERE space_id = ? AND is_forgotten = 0 AND trashed_at = '' AND is_locked = 0 ORDER BY created_at DESC LIMIT ?",
                 (space_id, limit),
             )
         return [_row_to_note(r) for r in rows]
@@ -192,7 +207,7 @@ class NoteRepository:
             WITH matching AS (
                 SELECT note_id, julianday(created_at) AS recorded_at
                 FROM raw_notes
-                WHERE space_id = ? AND is_forgotten = 0
+                WHERE space_id = ? AND is_forgotten = 0 AND trashed_at = '' AND is_locked = 0
                     AND julianday(created_at) >= julianday(?)
                     AND julianday(created_at) < julianday(?)
             ),
@@ -222,6 +237,8 @@ class NoteRepository:
             WHERE notes_fts.segmented_text MATCH ?
               AND n.space_id = ?
               AND n.is_forgotten = 0
+              AND n.trashed_at = ''
+              AND n.is_locked = 0
             ORDER BY raw_bm25 ASC
             LIMIT ?
             """,

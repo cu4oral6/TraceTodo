@@ -12,7 +12,7 @@ from trace_memory.domain.exceptions import ValidationError
 
 
 VALID_SOURCE_TYPES = ("cli", "mcp", "api", "web", "markdown_edit", "system")
-VALID_NOTE_KINDS = ("note", "memo", "journal")
+VALID_NOTE_KINDS = ("note", "memo", "journal", "apple_note")
 
 # Fixed China Standard Time (Beijing Time, Asia/Shanghai, UTC+8) for Mainland China users
 BEIJING_TZ = timezone(timedelta(hours=8), name="CST")
@@ -233,6 +233,9 @@ class RawNote:
     mood: str = ""
     journal_date: str = ""
     extract_memory: bool = True
+    folder_id: str = ""
+    is_locked: bool = False
+    trashed_at: str = ""
 
     def __post_init__(self) -> None:
         if not self.space_id or not self.space_id.strip():
@@ -262,6 +265,9 @@ class RawNote:
             j_date = str(self.event_time or now)[:10]
         object.__setattr__(self, "journal_date", j_date)
         object.__setattr__(self, "extract_memory", bool(self.extract_memory))
+        object.__setattr__(self, "folder_id", str(self.folder_id or "").strip()[:64])
+        object.__setattr__(self, "is_locked", bool(self.is_locked))
+        object.__setattr__(self, "trashed_at", str(self.trashed_at or "").strip()[:40])
 
     def visible_content(self) -> str:
         """Return content with any partially forgotten spans redacted (C07)."""
@@ -293,6 +299,9 @@ class RawNote:
                 "mood": "",
                 "journal_date": "",
                 "extract_memory": self.extract_memory,
+                "folder_id": "",
+                "is_locked": False,
+                "trashed_at": "",
             }
         return {
             "note_id": self.note_id,
@@ -313,4 +322,7 @@ class RawNote:
             "mood": self.mood,
             "journal_date": self.journal_date,
             "extract_memory": self.extract_memory,
+            "folder_id": self.folder_id,
+            "is_locked": self.is_locked,
+            "trashed_at": self.trashed_at,
         }

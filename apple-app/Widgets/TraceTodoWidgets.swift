@@ -1493,7 +1493,7 @@ struct TraceMemoWidgetEntryView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("置顶与最新备忘")
+                    Text("置顶与最新便签")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -1506,13 +1506,13 @@ struct TraceMemoWidgetEntryView: View {
 
                 if entry.needsLogin {
                     Spacer()
-                    Text("🔐 轻点打开应用登录同步随记备忘")
+                    Text("🔐 轻点打开应用登录同步随记便签")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
                 } else if entry.memos.isEmpty {
                     Spacer()
-                    Text("✨ 还没有备忘录，点击左侧「记随记」写下第一篇")
+                    Text("✨ 还没有便签，点击左侧「记随记」写下第一篇")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -1556,9 +1556,9 @@ struct TraceMemoWidgetEntryView: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("📌 有迹 · 随记备忘录")
+                    Text("📌 有迹 · 随记便签")
                         .font(.system(size: 14, weight: .bold))
-                    Text("共 \(entry.totalCount) 条备忘 · 已置顶 \(entry.pinnedCount) 条")
+                    Text("共 \(entry.totalCount) 条便签 · 已置顶 \(entry.pinnedCount) 条")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
@@ -1579,7 +1579,7 @@ struct TraceMemoWidgetEntryView: View {
 
             if entry.memos.isEmpty {
                 Spacer()
-                Text(entry.needsLogin ? "🔐 打开 有迹 登录后即可在桌面浏览置顶备忘" : "✨ 暂无备忘录，轻点右上角随时记录 Markdown 灵感或票据照片")
+                Text(entry.needsLogin ? "🔐 打开 有迹 登录后即可在桌面浏览置顶便签" : "✨ 暂无便签，轻点右上角随时记录 Markdown 灵感或票据照片")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -1630,7 +1630,7 @@ struct TraceMemoWidgetEntryView: View {
     private var lockMemoView: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Label("随记备忘", systemImage: "pin.fill")
+                Label("随记便签", systemImage: "pin.fill")
                     .font(.caption2.bold())
                 Spacer()
                 Text("\(entry.totalCount)条")
@@ -1645,7 +1645,7 @@ struct TraceMemoWidgetEntryView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             } else {
-                Text("轻点记录灵感备忘")
+                Text("轻点记录灵感便签")
                     .font(.caption)
             }
         }
@@ -1684,7 +1684,7 @@ struct TraceMemoWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
             #endif
         }
-        .configurationDisplayName("有迹 随记备忘录")
+        .configurationDisplayName("有迹 随记便签")
         .description("在桌面随时查看置顶灵感、读书清单与最新随记便签，一键打开速记。")
         .supportedFamilies(families)
     }

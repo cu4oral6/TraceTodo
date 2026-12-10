@@ -451,6 +451,7 @@ enum ModuleToggleKey: String, CaseIterable, Identifiable {
     case calendar = "calendar"
     case focus = "focus"
     case notes = "notes"
+    case appleNotes = "apple_notes"
     case journal = "journal"
     case countdown = "countdown"
     case supervision = "supervision"
@@ -461,7 +462,8 @@ enum ModuleToggleKey: String, CaseIterable, Identifiable {
         switch self {
         case .calendar: return "📅 日历视图"
         case .focus: return "🍅 番茄专注中心"
-        case .notes: return "📝 随记（备忘 & 日记）"
+        case .notes: return "📝 随记（便签 / 备忘录 / 日记）"
+        case .appleNotes: return "📒 备忘录子模块"
         case .journal: return "📖 每日心情日记子模块"
         case .countdown: return "⏳ 倒数纪念日胶囊"
         case .supervision: return "👥 好友监工看板"
@@ -473,6 +475,7 @@ enum ModuleToggleKey: String, CaseIterable, Identifiable {
         case .calendar: return "关闭后从 5 栏主导航隐身"
         case .focus: return "关闭后从 5 栏主导航隐身"
         case .notes: return "关闭后从 5 栏主导航隐身"
+        case .appleNotes: return "随记页内苹果风格多文件夹备忘录"
         case .journal: return "随记页内一日一页心情记录"
         case .countdown: return "待办页顶部临期倒数日胶囊提醒"
         case .supervision: return "关闭后从顶栏与待办流隐身"
@@ -1017,9 +1020,25 @@ struct ThemeAndModulesSettingsSections: View {
                                 .stroke(isSel ? theme.primaryColor : Color.primary.opacity(0.10), lineWidth: isSel ? 2 : 1)
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppleTactilePressButtonStyle())
                 }
             }
         }
+    }
+}
+
+/// Immediate pointer-down tactile feedback matching Apple's HIG Buttons & Fluid Interfaces.
+struct AppleTactilePressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var pressedScale: CGFloat = 0.97
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? pressedScale : 1.0))
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(
+                reduceMotion ? .linear(duration: 0.08) : .spring(response: 0.24, dampingFraction: 0.92),
+                value: configuration.isPressed
+            )
     }
 }

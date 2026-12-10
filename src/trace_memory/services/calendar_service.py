@@ -394,6 +394,7 @@ class CalendarService:
                    note_kind, source_type, COUNT(*) AS cnt
             FROM raw_notes
             WHERE space_id = ? AND is_forgotten = 0
+              AND trashed_at = ''
               AND content NOT LIKE '[Task %'
               AND (CASE WHEN note_kind = 'journal' AND journal_date != '' THEN journal_date ELSE substr(event_time, 1, 10) END) >= ?
               AND (CASE WHEN note_kind = 'journal' AND journal_date != '' THEN journal_date ELSE substr(event_time, 1, 10) END) <= ?

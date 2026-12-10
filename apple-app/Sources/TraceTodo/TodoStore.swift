@@ -619,7 +619,7 @@ final class TodoStore: ObservableObject {
                     settledJobs.insert(j.jobId)
                     if watchedIngestNoteIds.remove(j.noteId) != nil {
                         if j.status == "completed" && (j.changesCount ?? 1) == 0 {
-                            showBanner("🤔 AI 未识别出待办或记忆，原话已保存在「随记」中")
+                            showBanner("🤔 AI 未识别出待办或记忆，原话已保存在「随记 · 便签」中")
                         } else if j.status == "failed" {
                             showBanner("⚠️ AI 整理失败：\(j.errorMessage ?? "请稍后重试")")
                         }
@@ -781,14 +781,25 @@ final class TodoStore: ObservableObject {
                 showBanner("🛡️ 已拦截：\(reason)（0 Token 消耗）")
                 return
             }
+            if res.extractionStatus == "routed_apple_note" {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    optimisticIngestItems.removeAll { $0.id == optId }
+                }
+                showBanner("📒 已按指令存入「备忘录」：\(res.note?.title ?? "新建备忘录")")
+                return
+            }
             if res.extractionStatus == "queued" {
                 if let idx = optimisticIngestItems.firstIndex(where: { $0.id == optId }) {
                     optimisticIngestItems[idx].noteId = res.note?.noteId
                     optimisticIngestItems[idx].jobId = res.jobId
                     optimisticIngestItems[idx].ackReceived = true
                 }
-                if let nid = res.note?.noteId, !nid.isEmpty {
+                let isAppleQueued = (res.note?.noteKind == "apple_note")
+                if let nid = res.note?.noteId, !nid.isEmpty, !isAppleQueued {
                     watchedIngestNoteIds.insert(nid)
+                }
+                if isAppleQueued {
+                    showBanner("📒 已存入「备忘录」，正在识别图片 OCR…")
                 }
                 pendingIngestCount = max(1, pendingIngestCount + 1)
                 startSyncStreamIfNeeded()

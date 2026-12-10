@@ -16,7 +16,7 @@ struct MemoriesAndAskHostView: View {
         VStack(spacing: 0) {
             Picker("模式", selection: $mode) {
                 Text("🕸️ 双链星图").tag(1)
-                Text("🗂️ 记忆库").tag(0)
+                Text("🗂️ 认知画像").tag(0)
                 Text("💬 证据问答").tag(2)
             }
             .pickerStyle(.segmented)
@@ -163,11 +163,11 @@ struct MemoriesView: View {
 
             if isLoading && hits.isEmpty {
                 Spacer()
-                ProgressView("正在加载记忆库...")
+                ProgressView("正在加载认知画像...")
                 Spacer()
             } else if hits.isEmpty {
                 ContentUnavailableView(
-                    "暂无匹配的记忆",
+                    "暂无匹配的认知画像",
                     systemImage: "brain.head.profile",
                     description: Text("点击右上角「新建记忆」手动录入，或在顶部输入一句话由 AI 自动抽取。")
                 )

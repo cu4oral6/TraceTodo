@@ -57,7 +57,7 @@ PWA_MANIFEST_JSON = json.dumps(
     ensure_ascii=False,
 )
 
-PWA_SW_JS = """const CACHE_NAME = 'trace-todo-shell-v6';
+PWA_SW_JS = """const CACHE_NAME = 'trace-todo-shell-v7';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['/', '/home', '/manifest.webmanifest', '/icon.png?v=4', '/icon-maskable.png?v=4', '/icon.svg?v=4'])));
   self.skipWaiting();
@@ -307,7 +307,6 @@ class ApiDispatcher:
             "/api/auth/status",
             "/api/auth/captcha",
             "/api/auth/login",
-            "/api/auth/judge-demo",
             "/api/auth/register",
             "/api/bootstrap",
         }
@@ -497,7 +496,6 @@ class ApiDispatcher:
             "register_captcha_required": bool(self.container.config.register_captcha_required),
             "has_users": self.container.auth_service.has_users(),
             "authenticated": user is not None,
-            "judge_demo_enabled": self.container.auth_service.judge_demo_available(),
             "user": user.to_dict() if user is not None else None,
             "quota": quota,
             "defense": {
@@ -572,9 +570,6 @@ class ApiDispatcher:
 
             if method == "GET" and path == "/api/auth/captcha":
                 return 200, self.container.auth_service.issue_captcha(client_ip=client_ip)
-
-            if method == "POST" and path == "/api/auth/judge-demo":
-                return 200, self.container.auth_service.start_judge_demo(client_ip, user)
 
             if method == "POST" and path == "/api/auth/register":
                 out = self.container.auth_service.register(
@@ -2270,8 +2265,7 @@ def create_fastapi_app(container: AppContainer) -> Any:
             headers=hdrs,
             client_ip=client_ip,
         )
-        response_headers = {"Cache-Control": "no-store"} if rest_of_path == "auth/judge-demo" else None
-        return JSONResponse(content=payload, status_code=status_code, headers=response_headers)
+        return JSONResponse(content=payload, status_code=status_code)
 
     return app
 
@@ -2493,8 +2487,7 @@ def run_web_server(container: AppContainer, host: str = "127.0.0.1", port: int =
             code, resp = dispatcher.dispatch(
                 "POST", parsed.path, qp, body, headers=hdrs, client_ip=client_ip
             )
-            response_headers = {"Cache-Control": "no-store"} if parsed.path == "/api/auth/judge-demo" else None
-            self._write_json(code, resp, response_headers)
+            self._write_json(code, resp)
 
         def _send_cors(self) -> None:
             self.send_header("Access-Control-Allow-Origin", "*")

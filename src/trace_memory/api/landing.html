@@ -1283,13 +1283,11 @@
             语音或截屏随手记下，AI 自动归类排序、随截止时间动态提权，并在 Web、macOS、iOS 与 MCP Agent 间毫秒级同步。
           </p>
           <div class="hero-cta-row">
-            <button type="button" class="btn btn-primary btn-lg" id="heroJudgeDemoBtn" hidden onclick="enterJudgeDemo()">评委一键免密体验</button>
             <button type="button" class="btn btn-primary btn-lg" id="heroPrimaryCta" onclick="handleHeroPrimaryAction()">立即开启 有迹 TraceTodo →</button>
             <a href="https://github.com/cu4oral6/TraceTodo/releases" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-lg" id="heroDownloadAppCta">📲 下载客户端 (Mac / iOS / Android) ↗</a>
             <button type="button" class="btn btn-ghost btn-lg" id="heroSecondaryCta" onclick="handleHeroSecondaryAction()">已有账号？立即登录</button>
             <button type="button" class="btn btn-subtle btn-lg" id="heroGuestBtn" hidden onclick="enterLocalGuestMode()">本地免登录体验 →</button>
           </div>
-          <p class="auth-err" id="judgeDemoError" role="alert"></p>
           <div class="hero-meta-strip">
             <span>✅ 100% 原文可溯源</span>
             <span>⚡ 临期 48h/24h 自动提权</span>
@@ -1834,7 +1832,6 @@
     const TOKEN_KEY = 'tm_auth_token';
     const GUEST_KEY = 'tm_guest_mode';
     const landingParams = new URLSearchParams(window.location.search);
-    const judgeDemoRequested = landingParams.get('demo') === '1';
 
     let landingAuthState = {
       authenticated: false,
@@ -1842,7 +1839,6 @@
       auth_required: true,
       has_users: true,
       allow_registration: true,
-      judge_demo_enabled: false,
     };
     let landingAuthMode = 'login';
     let landingCaptchaId = '';
@@ -1872,37 +1868,6 @@
     }
 
     const safeNextPath = sanitizeNextPath(landingParams.get('next'));
-    const judgeEntry = judgeDemoRequested ? enterJudgeDemo() : null;
-
-    async function enterJudgeDemo() {
-      const btn = document.getElementById('heroJudgeDemoBtn');
-      const error = document.getElementById('judgeDemoError');
-      btn.disabled = true;
-      btn.textContent = '正在进入工作台…';
-      error.style.display = 'none';
-      let message = '暂时无法进入评委工作台，请重试。';
-      try {
-        const token = (localStorage.getItem(TOKEN_KEY) || '').trim();
-        const res = await fetch('/api/auth/judge-demo', {
-          method: 'POST',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          cache: 'no-store',
-        });
-        const data = await res.json();
-        if (res.ok && (data.token || (data.authenticated && token))) {
-          if (data.token) localStorage.setItem(TOKEN_KEY, data.token);
-          sessionStorage.removeItem(GUEST_KEY);
-          window.location.replace('/');
-          return true;
-        }
-        message = data.error || message;
-      } catch (e) {}
-      error.textContent = message;
-      error.style.display = 'block';
-      btn.disabled = false;
-      btn.textContent = '评委一键免密体验';
-      return false;
-    }
 
     function showLandingToast(msg) {
       const el = document.getElementById('landingToast');
@@ -2045,10 +2010,6 @@
       const navLoginBtn = document.getElementById('navLoginBtn');
       const navPrimaryBtn = document.getElementById('navPrimaryBtn');
       const heroPrimary = document.getElementById('heroPrimaryCta');
-      const showJudgeDemo = landingAuthState.judge_demo_enabled && !isAuthed;
-      document.getElementById('heroJudgeDemoBtn').hidden = !showJudgeDemo;
-      heroPrimary.classList.toggle('btn-primary', !showJudgeDemo);
-      heroPrimary.classList.toggle('btn-ghost', showJudgeDemo);
       const heroSecondary = document.getElementById('heroSecondaryCta');
       const heroGuest = document.getElementById('heroGuestBtn');
       const closingPrimary = document.getElementById('closingPrimaryBtn');
@@ -2112,7 +2073,6 @@
             auth_required: Boolean(data.auth_required),
             has_users: data.has_users !== false,
             allow_registration: data.allow_registration !== false,
-            judge_demo_enabled: Boolean(data.judge_demo_enabled),
           };
           if (!landingAuthState.authenticated && tok) {
             localStorage.removeItem(TOKEN_KEY);
@@ -3453,19 +3413,16 @@
       }, null, 2);
     }
 
-    async function startLanding() {
-      if (judgeEntry && await judgeEntry) return;
-      hydrateAuthStatus();
-      updateGraphInspector('cet');
-      bindInteractiveGraph();
-      setupGalaxyObservers();
-      drawGraphCanvas('landingGraphCanvas', true);
-      ensureLandingLoopRunning();
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      }
+    updateGraphInspector('cet');
+    bindInteractiveGraph();
+    setupGalaxyObservers();
+    drawGraphCanvas('landingGraphCanvas', true);
+    ensureLandingLoopRunning();
+    hydrateAuthStatus();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
-    startLanding();
   </script>
 </body>
 </html>

@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         String origUa = ws.getUserAgentString();
-        ws.setUserAgentString((origUa != null ? origUa : "") + " TraceTodoAndroid/1.5.0");
+        ws.setUserAgentString((origUa != null ? origUa : "") + " TraceTodoAndroid/1.6.0");
 
         webView.addJavascriptInterface(new NativeBridge(), "TraceTodoNative");
 

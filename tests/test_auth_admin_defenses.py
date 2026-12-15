@@ -88,6 +88,10 @@ class TestAuthAdminAndDefenses(unittest.TestCase):
         self.assertEqual(reg1["user"]["role"], "admin")
         self.assertEqual(reg1["user"]["space_id"], "default")
         admin_tok = reg1["token"]
+        _, status_after = self.api.dispatch("GET", "/api/auth/status")
+        self.assertNotIn("judge_demo_enabled", status_after)
+        self.assertEqual(self.api.dispatch("POST", "/api/auth/judge-demo")[0], 401)
+        self.assertEqual(self.api.dispatch("POST", "/api/auth/judge-demo", auth_token=admin_tok)[0], 404)
 
         # Admin creates a private personal task and a supervised task
         self.api.dispatch(
